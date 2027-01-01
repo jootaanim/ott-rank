@@ -91,7 +91,10 @@ class MainActivityTest {
         assertEquals("7d", act.period)
         assertNotNull(findTag(decor(act), "period_banner"))
         assertNotNull(findTag(decor(act), "period_banner_icon"))
-        assertEquals("수집 1일차 · 데이터 누적 중 (1/7일)", textOf(findTag(decor(act), "period_banner_title")))
+        assertEquals(
+            "수집 ${act.data.collectDay}일차 · 데이터 누적 중 (${act.data.periodMeta["7d"]!!.samples}/7일)",
+            textOf(findTag(decor(act), "period_banner_title")),
+        )
         assertTrue(textOf(findTag(decor(act), "period_banner_body")).contains("Netflix 공식 Top 10"))
         assertEquals("Netflix 공식 보기", textOf(findTag(decor(act), "period_banner_cta")))
         assertNull("누적 배너가 있으면 기존 작은 안내 카드는 숨김", findTag(decor(act), "period_note"))
@@ -150,9 +153,9 @@ class MainActivityTest {
         assertEquals(0xFFEEF4FF.toInt(), act.palette().bannerBg)
         assertNotNull(findTag(banner, "period_banner_icon"))
         clickTag(decor(act), "period_30d")
-        assertTrue(textOf(findTag(decor(act), "period_banner_title")).endsWith("(1/30일)"))
+        assertTrue(textOf(findTag(decor(act), "period_banner_title")).endsWith("(${act.data.periodMeta["30d"]!!.samples}/30일)"))
         clickTag(decor(act), "period_365d")
-        assertTrue(textOf(findTag(decor(act), "period_banner_title")).endsWith("(1/365일)"))
+        assertTrue(textOf(findTag(decor(act), "period_banner_title")).endsWith("(${act.data.periodMeta["365d"]!!.samples}/365일)"))
 
         // 원탭 → OTT=Netflix · 장르=전체 · 기간 유지(1년) → 실제 Netflix 공식 순위
         clickTag(decor(act), "period_banner_cta")
@@ -175,7 +178,7 @@ class MainActivityTest {
         act.data = act.data.copy(periodMeta = meta)
         clickTag(decor(act), "period_1d")
         assertNotNull(findTag(decor(act), "period_banner"))
-        assertEquals("수집 1일차 · 데이터 누적 중 (1/1일)", textOf(findTag(decor(act), "period_banner_title")))
+        assertEquals("수집 ${act.data.collectDay}일차 · 데이터 누적 중 (1/1일)", textOf(findTag(decor(act), "period_banner_title")))
         // 1일 → CTA 누르면 기간이 1주로 바뀌고 Netflix 공식
         clickTag(decor(act), "period_banner_cta")
         assertEquals("nfx", act.platform)
@@ -191,7 +194,10 @@ class MainActivityTest {
         clickTag(decor(act), "opt_platform_all")
         assertEquals(MainActivity.TAB_GENRE, act.tab)
         assertNotNull("장르 트렌드 탭 누적 배너", findTag(decor(act), "period_banner"))
-        assertEquals("수집 1일차 · 데이터 누적 중 (1/7일)", textOf(findTag(decor(act), "period_banner_title")))
+        assertEquals(
+            "수집 ${act.data.collectDay}일차 · 데이터 누적 중 (${act.data.periodMeta["7d"]!!.samples}/7일)",
+            textOf(findTag(decor(act), "period_banner_title")),
+        )
         clickTag(decor(act), "period_banner_cta")
         assertEquals(MainActivity.TAB_RANK, act.tab)
         assertEquals("nfx", act.platform)
@@ -381,7 +387,7 @@ class MainActivityTest {
         assertNotNull(findTag(decor(act), "settings_default_country"))
         assertNotNull(findTag(decor(act), "btn_settings_contact"))
         assertNotNull(findTag(decor(act), "btn_settings_privacy"))
-        assertEquals("v1.0.3", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
+        assertEquals("v1.0.4", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
 
         clickTag(decor(act), "tab_rank")
         assertEquals(MainActivity.TAB_RANK, act.tab)
