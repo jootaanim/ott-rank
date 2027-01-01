@@ -50,8 +50,8 @@ python3 tools/collect.py --force-netflix
 - **장르(12)**: 드라마(`drm`) · 액션·어드벤처(`act`) · 코미디(`cmy`) · 미스터리·스릴러(`trl`) · 로맨스(`rma`) · SF(`scf`) · 애니메이션(`ani`) · 다큐멘터리(`doc`) · 범죄(`crm`) · 판타지(`fnt`) · 예능·리얼리티(`rly`) · 역사(`hst`)
   - 앱의 장르 필터에는 '전체 · 영화 · 시리즈'도 포함됩니다.
 - **수집 수(v1.0.3)**: 국가 전체 `OVERALL_LIMIT = 100`, OTT별 `PLATFORM_LIMIT = 100` (JustWatch `first` 최대 100)
-  - 목록에 20개가 안 되는 장르는 `current[국가].byGenre[OTT][장르]` 에 그 장르의 JustWatch 상위 20개(`genres:[장르코드]`)를 따로 모아 **장르마다 최소 20개**가 보이게 합니다. 기존 Top 100 순위 목록은 그대로 둡니다.
-  - 장르 보강은 장르마다 따로 요청하지 않고 GraphQL alias 로 한 요청에 묶어 조회합니다(요청 수 절약). 카탈로그 자체가 20개 미만인 OTT(예: 한국 쿠팡플레이 13개)는 있는 만큼만 수집합니다.
+  - 목록에 50개가 안 되는 장르는 `current[국가].byGenre[OTT][장르]` 에 그 장르의 JustWatch 상위 50개(`genres:[장르코드]`)를 따로 모아 **장르마다 최소 50개**(`GENRE_MIN_TITLES = 50` · `GENRE_TOP_LIMIT = 50`)가 보이게 합니다. 기존 Top 100 순위 목록은 그대로 둡니다.
+  - 장르 보강은 장르마다 따로 요청하지 않고 GraphQL alias 로 한 요청에 묶어 조회합니다(요청 수 절약). 다만 JustWatch GraphQL 은 한 요청의 complexity 합이 350,000 을 넘으면 거부하므로(실측: alias 1개·first 50 = 12,650 → 27개 341,550 통과 · 28개 354,200 거부) 한 요청에 first×alias 합 1,350 이하(50개면 alias 27개씩)로 묶습니다(`genre_batch_size()`). 카탈로그 자체가 50개 미만인 OTT(예: 한국 쿠팡플레이 13개)는 있는 만큼만 수집합니다.
 
 ## GitHub Actions
 
