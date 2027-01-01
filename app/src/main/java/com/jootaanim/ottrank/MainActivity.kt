@@ -12,12 +12,14 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.view.ViewCompat
@@ -43,10 +45,18 @@ class MainActivity : AppCompatActivity() {
     internal var genre: String = RankEngine.GENRE_ALL
     internal var loading: Boolean = false
     internal var bannerLoaded: Boolean = false
+    /** 실시간 순위 홈 탭 — 프로그램명 검색어(입력 중이면 필터와 무관하게 국가 전체 목록에서 검색). */
+    internal var searchQuery: String = ""
 
     // 오버레이(작품 상세 · 필터 선택) 상태
     internal var sheetKind: String? = null
     internal var sheetItem: TitleItem? = null
+
+    // 검색창 · 검색 결과 호스트(부분 갱신용 — 입력 중 포커스를 잃지 않게 화면 전체를 다시 그리지 않는다)
+    internal var searchInput: EditText? = null
+    internal var searchClearButton: TextView? = null
+    internal var rankBodyHost: LinearLayout? = null
+    internal var browseControlsView: View? = null
 
     internal lateinit var root: LinearLayout
     internal lateinit var pageHost: FrameLayout
@@ -66,8 +76,8 @@ class MainActivity : AppCompatActivity() {
     internal var remoteFetcher: ((String) -> RankingData?)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
         settingsStore = SettingsStore(this)
         data = DataRepository.loadInitial(this)
         country = settingsStore.defaultCountry().let { c ->
@@ -79,17 +89,21 @@ class MainActivity : AppCompatActivity() {
             country = st.getString("country", country) ?: country
             platform = st.getString("platform", platform) ?: platform
             genre = st.getString("genre", genre) ?: genre
+            searchQuery = st.getString("searchQuery", searchQuery) ?: searchQuery
         }
         normalizeSelection()
         setContentView(buildRoot())
+        // 규칙 #12 — 상단: statusBars ∪ displayCutout, 하단: navigationBars ∪ ime.
+        // 키보드가 올라오면 하단 패딩이 키보드 높이만큼 커져 검색창이 있는 본문이 키보드에 가리지 않는다.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            insetTop = bars.top
-            insetBottom = bars.bottom
+            insetTop = insets.getInsets(
+                WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+            ).top
+            insetBottom = insets.getInsets(
+                WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.ime()
+            ).bottom
             applyInsetsPadding()
-            insets
+            WindowInsetsCompat.CONSUMED
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -113,6 +127,7 @@ class MainActivity : AppCompatActivity() {
         outState.putString("country", country)
         outState.putString("platform", platform)
         outState.putString("genre", genre)
+        outState.putString("searchQuery", searchQuery)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -178,12 +193,57 @@ class MainActivity : AppCompatActivity() {
         render()
     }
 
+    // ───────────────────────── 프로그램명 실시간 검색 ─────────────────────────
+
+    /** 검색창 입력이 바뀔 때마다 — 화면 전체를 다시 그리지 않고 결과 본문만 갱신해 포커스·커서를 유지한다. */
+    internal fun onSearchTextChanged(next: String) {
+        if (next == searchQuery) {
+            updateSearchClearVisibility()
+            return
+        }
+        searchQuery = next
+        updateSearchClearVisibility()
+        updateSearchChrome()
+        renderRankBody()
+    }
+
+    /**
+     * 검색 중에는 기간/OTT/장르 필터가 검색 결과에 쓰이지 않으므로(국가 전체 검색)
+     * 필터 컨트롤을 접어 검색창과 결과 목록 상단이 키보드 위에서도 넓게 보이게 한다.
+     * 검색어를 지우면 즉시 원래 필터·기간 칩과 함께 순위 목록으로 복귀한다.
+     */
+    internal fun updateSearchChrome() {
+        val searching = searchQuery.trim().isNotEmpty()
+        browseControlsView?.visibility = if (searching) View.GONE else View.VISIBLE
+    }
+
+    /** 검색창 × 버튼 · 빈 결과의 '검색어 지우기' — 원래 기간/OTT/장르 순위 목록으로 즉시 복귀. */
+    internal fun clearSearch() {
+        val input = searchInput
+        if (input != null && input.text.isNotEmpty()) {
+            input.setText("") // TextWatcher → onSearchTextChanged("")
+        } else {
+            onSearchTextChanged("")
+        }
+    }
+
+    internal fun updateSearchClearVisibility() {
+        searchClearButton?.visibility = if (searchQuery.isNotEmpty()) View.VISIBLE else View.GONE
+    }
+
+    internal fun renderRankBody() {
+        val host = rankBodyHost ?: return
+        host.removeAllViews()
+        buildRankBody(host)
+    }
+
     internal fun selectPeriod(next: String) {
         if (!RankEngine.PERIODS.contains(next) || next == period) return
         period = next
         sheetKind = null
         render()
     }
+
 
     internal fun selectCountry(code: String) {
         if (data.countries.none { it.code == code }) return
@@ -256,6 +316,10 @@ class MainActivity : AppCompatActivity() {
         applyChrome()
         pageHost.removeAllViews()
         refreshButton = null
+        searchInput = null
+        searchClearButton = null
+        rankBodyHost = null
+        browseControlsView = null
         val content: View = when (tab) {
             TAB_COMPARE -> wrapScroll(buildCompareScreen())
             TAB_GENRE -> wrapScroll(buildGenreScreen())
@@ -305,6 +369,10 @@ class MainActivity : AppCompatActivity() {
         if (!::root.isInitialized) return
         root.setPadding(0, insetTop, 0, insetBottom)
     }
+
+    /** 테스트에서 주입한 WindowInsets 값(px) — 안전 여백 검증용. */
+    internal fun appliedInsetTopPx(): Int = insetTop
+    internal fun appliedInsetBottomPx(): Int = insetBottom
 
     // ───────────────────────── 외부 연결 · 문의 ─────────────────────────
 

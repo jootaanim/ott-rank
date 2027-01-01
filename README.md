@@ -3,8 +3,8 @@
 넷플릭스·디즈니+·티빙·웨이브·쿠팡플레이·왓챠·Prime Video·Apple TV+·HBO Max의
 **국가별(10개국) · OTT별 · 장르별 인기 순위**를 **30분마다** 갱신해 보여 주는 안드로이드 앱입니다.
 
-- 패키지명: `com.jootaanim.ottrank` · 버전 `1.0.1` (`versionCode 2`)
-- 화면: ① 실시간 순위(현재·1일·1주·1달·1년 / 국가·OTT·장르 필터 / 작품 상세) ② OTT 비교 ③ 장르 트렌드 ④ 설정·정보
+- 패키지명: `com.jootaanim.ottrank` · 버전 `1.0.2` (`versionCode 3`)
+- 화면: ① 실시간 순위(프로그램명 검색 / 현재·1일·1주·1달·1년 / 국가·OTT·장르 필터 / 작품 상세) ② OTT 비교 ③ 장르 트렌드 ④ 설정·정보
 - 언어: en(기본), ko, ja, zh-TW, es, pt-BR, de, fr, id, vi (그 외 언어는 영어 폴백)
 - 수익화: 무료 + Google AdMob 배너 광고 전용 (앱 내 결제 기능 없음)
 - 데이터: [JustWatch 공개 인기 순위](https://www.justwatch.com) + [Netflix 공식 Tudum Top 10](https://www.netflix.com/tudum/top10)

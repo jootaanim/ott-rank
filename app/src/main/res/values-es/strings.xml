@@ -37,6 +37,13 @@
     <string name="genre_fnt">Fantasía</string>
     <string name="genre_rly">Realidad</string>
     <string name="genre_hst">Historia</string>
+    <string name="search_placeholder">Buscar programas y películas</string>
+    <string name="search_results_count">%1$d resultados</string>
+    <string name="search_empty_title">No hay resultados para \'%1$s\'</string>
+    <string name="search_empty_body">Prueba con otra palabra.</string>
+    <string name="search_clear">Borrar búsqueda</string>
+    <string name="search_best_rank">Mejor n.º %1$d</string>
+    <string name="search_icon_desc">Buscar</string>
     <string name="type_movie">Película</string>
     <string name="type_series">Serie</string>
     <string name="badge_new">NUEVO</string>

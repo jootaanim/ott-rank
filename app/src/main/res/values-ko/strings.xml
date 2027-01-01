@@ -37,6 +37,13 @@
     <string name="genre_fnt">판타지</string>
     <string name="genre_rly">리얼리티</string>
     <string name="genre_hst">역사</string>
+    <string name="search_placeholder">프로그램명·영화 제목 검색</string>
+    <string name="search_results_count">검색 결과 %1$d건</string>
+    <string name="search_empty_title">\'%1$s\' 검색 결과가 없어요</string>
+    <string name="search_empty_body">다른 검색어로 찾아보세요.</string>
+    <string name="search_clear">검색어 지우기</string>
+    <string name="search_best_rank">최고 %1$d위</string>
+    <string name="search_icon_desc">검색</string>
     <string name="type_movie">영화</string>
     <string name="type_series">시리즈</string>
     <string name="badge_new">NEW</string>

@@ -809,7 +809,7 @@ def build_rankings(current: dict, periods: dict, period_meta: dict, netflix: dic
     updated_kst = updated_at.astimezone(KST)
     data = {
         "schema": 1,
-        "appVersion": "1.0.1",
+        "appVersion": "1.0.2",
         "updatedAt": updated_at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "updatedAtKst": updated_kst.strftime("%Y-%m-%d %H:%M"),
         "intervalMinutes": 30,

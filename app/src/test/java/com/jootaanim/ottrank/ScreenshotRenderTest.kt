@@ -4,12 +4,22 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -21,10 +31,13 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Robolectric API 35 · 1080×1920(360×640dp xxhdpi)에서 검수용 스크린샷을 실제로 렌더해 PNG 로 저장한다.
- * 저장 위치: downloads/ott-rank-v1.0.1/screenshots/
- *  01_home_light.png · 02_home_week_banner_light.png · 03_home_netflix_week_after_cta.png
- *  04_compare.png · 05_genre_banner_light.png · 06_detail.png · 07_filter_country.png
- *  08_settings.png · 09_filter_genre.png · 10_home_dark.png
+ * 저장 위치: downloads/ott-rank-v1.0.2/screenshots/
+ *
+ * v1.0.2 — 실기기와 같은 WindowInsets(statusBar 36dp · displayCutout 8dp · navigationBar 48dp)을 루트에
+ * 주입하고, `_sim` 파일은 그 위에 시스템바(시계·신호·배터리·3버튼)를 시뮬레이션해 그려 겹침을 눈으로 검수한다.
+ *  01_home_with_search_sim.png · 02_search_results_sim.png · 03_search_empty_sim.png
+ *  04_home_netflix_banner_sim.png · 05_home_netflix_official_sim.png
+ * 기존 회귀 확인용 스크린샷(01_home_light … 11_home_week_banner_dark)도 함께 생성한다.
  *
  * `SCREENSHOT_POSTER_DIR` 환경 변수가 있고 그 안에 `<posterId>.jpg` 파일이 있으면
  * 실제로 내려받아 디코딩한 JustWatch 포스터를 썸네일에 그려 넣는다(없으면 색상+이니셜 썸네일).
@@ -39,7 +52,7 @@ class ScreenshotRenderTest {
             val env = System.getenv("SCREENSHOT_OUT_DIR")
             val candidates = listOfNotNull(
                 env?.takeIf { it.isNotBlank() }?.let { File(it) },
-                File("/workspace/downloads/ott-rank-v1.0.1/screenshots")
+                File("/workspace/downloads/ott-rank-v1.0.2/screenshots")
                     .takeIf { File("/workspace/downloads").isDirectory },
                 File("build/screenshots"),
             )
@@ -107,13 +120,79 @@ class ScreenshotRenderTest {
         idle()
     }
 
-    private fun captureBitmap(act: MainActivity): Bitmap {
+    private fun findRoot(act: MainActivity): View = findTag(act.window.decorView, "root_column")!!
+
+    /** 실기기와 같은 시스템바 여백(statusBar 36dp + displayCutout 8dp, navigationBar 48dp)을 루트에 주입한다. */
+    private fun applyInsets(
+        act: MainActivity,
+        statusTopDp: Int = 36,
+        cutoutTopDp: Int = 8,
+        navBottomDp: Int = 48,
+        imeBottomDp: Int = 0,
+    ) {
+        val d = act.resources.displayMetrics.density
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, (statusTopDp * d).toInt(), 0, 0))
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(0, (cutoutTopDp * d).toInt(), 0, 0))
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, (navBottomDp * d).toInt()))
+            .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, (imeBottomDp * d).toInt()))
+            .build()
+        ViewCompat.dispatchApplyWindowInsets(findRoot(act), insets)
+        idle()
+        layoutFull(act)
+    }
+
+    /** 검수용 — 시스템바 영역(위 36dp 상태바 · 아래 48dp 3버튼 내비게이션바)에 실제처럼 시계·버튼을 그린다. */
+    private fun drawSimulatedSystemBars(canvas: Canvas, statusDp: Int = 36, navDp: Int = 48) {
+        val d = 3f // xxhdpi
+        val w = canvas.width.toFloat()
+        val h = canvas.height.toFloat()
+        val statusH = statusDp * d
+        val navH = navDp * d
+        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(25, 31, 40) }
+        val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(40, 25, 31, 40); strokeWidth = 1f * d }
+        canvas.drawLine(0f, statusH, w, statusH, faint)
+        canvas.drawLine(0f, h - navH, w, h - navH, faint)
+        val clock = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(25, 31, 40); textSize = 14f * d; typeface = Typeface.DEFAULT_BOLD
+        }
+        canvas.drawText("15:36", 20f * d, statusH * 0.68f, clock)
+        val right = w - 22f * d
+        ink.style = Paint.Style.STROKE
+        ink.strokeWidth = 1.6f * d
+        canvas.drawRoundRect(right - 22f * d, statusH * 0.40f, right, statusH * 0.70f, 3f * d, 3f * d, ink)
+        ink.style = Paint.Style.FILL
+        canvas.drawRect(right - 20f * d, statusH * 0.45f, right - 6f * d, statusH * 0.65f, ink)
+        canvas.drawRect(right + 0.5f * d, statusH * 0.50f, right + 2.5f * d, statusH * 0.60f, ink)
+        val bars = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(25, 31, 40) }
+        for (i in 0..3) {
+            val bx = right - (52f - i * 5f) * d
+            val bh = (4f + i * 2.2f) * d
+            canvas.drawRect(bx, statusH * 0.70f - bh, bx + 3.2f * d, statusH * 0.70f, bars)
+        }
+        val navInk = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(60, 66, 76); style = Paint.Style.STROKE; strokeWidth = 2.2f * d
+        }
+        val cy = h - navH / 2f
+        val r = 8.5f * d
+        val tx = w * 0.25f
+        val path = Path().apply {
+            moveTo(tx - r, cy - r); lineTo(tx - r, cy + r); lineTo(tx + r, cy); close()
+        }
+        canvas.drawPath(path, navInk)
+        canvas.drawCircle(w * 0.5f, cy, r, navInk)
+        val sx = w * 0.75f
+        canvas.drawRoundRect(sx - r, cy - r, sx + r, cy + r, 2f * d, 2f * d, navInk)
+    }
+
+    private fun captureBitmap(act: MainActivity, simulateBars: Boolean = false): Bitmap {
         layoutFull(act)
         val decor = act.window.decorView
         val bmp = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.WHITE)
         decor.draw(canvas)
+        if (simulateBars) drawSimulatedSystemBars(canvas)
         return bmp
     }
 
@@ -127,12 +206,98 @@ class ScreenshotRenderTest {
         return file
     }
 
+    private fun typeSearch(act: MainActivity, query: String) {
+        val input = findTag(act.window.decorView, "search_input") as EditText
+        input.setText(query)
+        idle()
+        layoutFull(act)
+    }
+
+    private fun absTop(act: MainActivity, tag: String): Int {
+        fun offset(v: View, target: View): Int? {
+            if (v === target) return 0
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    val c = v.getChildAt(i)
+                    val sub = offset(c, target)
+                    if (sub != null) return c.top + sub
+                }
+            }
+            return null
+        }
+        val target = findTag(act.window.decorView, tag) ?: error("missing $tag")
+        return offset(act.window.decorView, target) ?: 0
+    }
+
+    // ───────────────────────── v1.0.2 검수용 시뮬레이션 스크린샷 ─────────────────────────
+
+    @Test
+    fun renderV102_simScreens_withSystemBarsAndSearch() {
+        val act = launchMain()
+        idle()
+        applyInsets(act)
+
+        // 01 — 홈 + 프로그램명 검색창(돋보기 아이콘 · 플레이스홀더) + 상/하단 시스템바
+        assertNotNull(findTag(act.window.decorView, "search_bar"))
+        assertNotNull(findTag(act.window.decorView, "search_icon"))
+        assertNotNull(findTag(act.window.decorView, "search_input"))
+        assertTrue("제목이 상태바(36dp) 아래: ${absTop(act, "app_title")}", absTop(act, "app_title") >= 36 * 3)
+        save(captureBitmap(act, simulateBars = true), "01_home_with_search_sim.png")
+
+        // 02 — '시그널' 검색 결과 (실제 포스터 + OTT 배지 nfx·tvk + 최고 순위/출처 + × 버튼)
+        typeSearch(act, "시그널")
+        assertEquals("검색 결과 1건", textOfTag(act, "search_results_count"))
+        assertNotNull(findTag(act.window.decorView, "search_result_card_0"))
+        assertEquals(View.VISIBLE, findTag(act.window.decorView, "search_clear")!!.visibility)
+        assertTrue("검색 카드가 검색창 아래: ${absTop(act, "search_result_card_0")}", absTop(act, "search_result_card_0") > absTop(act, "search_bar"))
+        save(captureBitmap(act, simulateBars = true), "02_search_results_sim.png")
+
+        // 02-b — 검색 결과 카드를 눌렀을 때 작품 상세 시트가 열리고 닫힌다(기존 상세 화면 회귀 없음)
+        clickTag(act.window.decorView, "search_result_card_0")
+        assertNotNull(findTag(act.window.decorView, "detail_sheet"))
+        assertEquals("시그널", (findTag(act.window.decorView, "detail_title") as android.widget.TextView).text.toString())
+        clickTag(act.window.decorView, "detail_close")
+        assertNull(findTag(act.window.decorView, "detail_sheet"))
+
+        // 03 — 검색 결과 없음 (친절한 빈 상태 + '검색어 지우기' 버튼)
+        typeSearch(act, "없는작품zzz")
+        assertEquals("검색 결과 0건", textOfTag(act, "search_results_count"))
+        assertNotNull(findTag(act.window.decorView, "search_empty_state"))
+        assertNotNull(findTag(act.window.decorView, "search_empty_clear"))
+        save(captureBitmap(act, simulateBars = true), "03_search_empty_sim.png")
+
+        // 빈 상태의 '검색어 지우기' → 원래 순위 목록 복귀 → 1주 선택 시 기존 누적 안내 배너 그대로 표시
+        clickTag(act.window.decorView, "search_empty_clear")
+        assertNull(findTag(act.window.decorView, "search_empty_state"))
+        assertNotNull(findTag(act.window.decorView, "rank_card_1"))
+        clickTag(act.window.decorView, "period_7d")
+        assertNotNull(findTag(act.window.decorView, "period_banner"))
+        assertNotNull(findTag(act.window.decorView, "period_banner_cta"))
+        save(captureBitmap(act, simulateBars = true), "04_home_netflix_banner_sim.png")
+
+        // 05 — 'Netflix 공식 보기' 원탭 CTA → Netflix 공식 Top 10 (실제 포스터 · 배너 숨김)
+        clickTag(act.window.decorView, "period_banner_cta")
+        assertEquals("nfx", act.platform)
+        assertEquals("7d", act.period)
+        assertNull(findTag(act.window.decorView, "period_banner"))
+        assertNotNull(findTag(act.window.decorView, "period_note"))
+        assertNotNull(findTag(act.window.decorView, "rank_card_1"))
+        save(captureBitmap(act, simulateBars = true), "05_home_netflix_official_sim.png")
+    }
+
+    private fun textOfTag(act: MainActivity, tag: String): String {
+        val v = findTag(act.window.decorView, tag) as? android.widget.TextView ?: return ""
+        return v.text.toString()
+    }
+
+    // ───────────────────────── 기존 회귀 확인용 스크린샷 ─────────────────────────
+
     @Test
     fun renderStoreScreens_light() {
         val act = launchMain()
         idle()
 
-        // 01 — 실시간 순위 홈(현재 · 기간 칩 · 국가/OTT/장르 필터 · 순위 카드)
+        // 01 — 실시간 순위 홈(검색창 · 현재 · 기간 칩 · 국가/OTT/장르 필터 · 순위 카드)
         save(captureBitmap(act), "01_home_light.png")
 
         // 02 — 1주 · 전체 OTT: 눈에 띄는 기간 누적 안내 배너 + Netflix 공식 보기 버튼

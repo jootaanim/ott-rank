@@ -302,4 +302,83 @@ class ModelTest {
         val cands = PosterLoader.posterCandidates("https://images.justwatch.com/poster/1/s332/a.jpg")
         assertEquals(listOf("https://images.justwatch.com/poster/1/s332/a.jpg", "https://images.justwatch.com/poster/1/s166/a.jpg"), cands)
     }
+
+    // ───────────────────────── v1.0.2 프로그램명 검색 ─────────────────────────
+
+    @Test
+    fun searchNormalize_ignoresCaseSpacesAndPunctuation() {
+        assertEquals("missioncross2", RankEngine.normalizeSearch("  Mission: Cross 2 "))
+        assertEquals("missioncross2", RankEngine.normalizeSearch("MISS ION-CROSS 2"))
+        assertEquals("시그널", RankEngine.normalizeSearch("시 그널"))
+        assertEquals("", RankEngine.normalizeSearch("   "))
+    }
+
+    @Test
+    fun searchTitles_koreanQuery_mergesDuplicateOccurrencesAcrossOttListsAndPeriods() {
+        // KR 전체 데이터에 '시그널'은 전체·OTT별·기간별 목록에 15번 등장하지만 결과는 1건으로 병합된다.
+        val results = RankEngine.searchTitles(data, "KR", "시그널")
+        assertEquals(1, results.size)
+        val hit = results.first()
+        assertEquals("시그널", hit.title)
+        // 가장 높은 순위 = OTT별 1위 (전체 목록 2위보다 높음)
+        assertEquals(1, hit.rank)
+        assertEquals(TitleItem.SRC_JW, hit.source)
+        // 모든 OTT 배지 — nfx · tvk
+        assertEquals(listOf("nfx", "tvk"), hit.platforms)
+        assertTrue(hit.poster.startsWith("https://images.justwatch.com/poster/"))
+        assertTrue(hit.desc.isNotBlank())
+        // 공백을 넣어도 같은 결과
+        assertEquals(listOf("시그널"), RankEngine.searchTitles(data, "KR", "시 그널").map { it.title })
+    }
+
+    @Test
+    fun searchTitles_englishQuery_caseAndSpaceInsensitive_findsNetflixOfficialTop10() {
+        val results = RankEngine.searchTitles(data, "KR", "MISSION")
+        assertEquals(1, results.size)
+        val hit = results.first()
+        assertEquals("Mission: Cross 2", hit.title)
+        assertEquals(TitleItem.SRC_NF, hit.source)
+        assertTrue(hit.isNetflixOfficial)
+        assertEquals(listOf("nfx"), hit.platforms)
+        assertEquals(1, hit.rank)
+        assertTrue(hit.poster.startsWith("https://images.justwatch.com/poster/"))
+        // 대소문자·공백 무시
+        assertEquals(listOf("Mission: Cross 2"), RankEngine.searchTitles(data, "KR", "miss ion").map { it.title })
+        // KR 데이터에는 한글 제목(JustWatch)과 영어 제목(Netflix 공식)이 함께 있어 둘 다 검색된다
+        val korean = RankEngine.searchTitles(data, "KR", "굿파트너")
+        assertEquals(1, korean.size)
+        assertEquals(TitleItem.SRC_JW, korean.first().source)
+        val english = RankEngine.searchTitles(data, "KR", "Partner")
+        assertTrue(english.any { it.title == "Good Partner" && it.source == TitleItem.SRC_NF })
+    }
+
+    @Test
+    fun searchTitles_mergesAllOttPlatformsForMultiplatformTitle() {
+        // '문무'는 Netflix·TVING·wavve 세 OTT 목록에 모두 있다 → 배지 3개가 모두 남아야 한다.
+        val results = RankEngine.searchTitles(data, "KR", "문무")
+        assertEquals(1, results.size)
+        val hit = results.first()
+        assertEquals(listOf("nfx", "tvk", "wav"), hit.platforms)
+        assertEquals(2, hit.rank)
+        // 여러 OTT 목록에 있어도 카드/상세용 식별자는 하나
+        assertTrue(hit.id.isNotBlank())
+    }
+
+    @Test
+    fun searchTitles_scopedToSelectedCountry_andCountryDataOnly() {
+        // 'FROM'은 미국 1위지만 한국 데이터에는 없다
+        assertTrue(RankEngine.searchTitles(data, "KR", "FROM").isEmpty())
+        val us = RankEngine.searchTitles(data, "US", "from")
+        assertTrue(us.isNotEmpty())
+        assertEquals("FROM", us.first().title)
+        assertEquals(1, us.first().rank)
+    }
+
+    @Test
+    fun searchTitles_emptyOrUnmatchedQuery_returnsEmptyList() {
+        assertTrue(RankEngine.searchTitles(data, "KR", "").isEmpty())
+        assertTrue(RankEngine.searchTitles(data, "KR", "    ").isEmpty())
+        assertTrue(RankEngine.searchTitles(data, "KR", "존재하지않는작품zzz").isEmpty())
+        assertTrue(RankEngine.searchTitles(data, "KR", "!!!").isEmpty())
+    }
 }

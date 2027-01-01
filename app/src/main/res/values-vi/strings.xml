@@ -37,6 +37,13 @@
     <string name="genre_fnt">Giả tưởng</string>
     <string name="genre_rly">Thực tế</string>
     <string name="genre_hst">Lịch sử</string>
+    <string name="search_placeholder">Tìm chương trình, phim</string>
+    <string name="search_results_count">%1$d kết quả</string>
+    <string name="search_empty_title">Không có kết quả cho \'%1$s\'</string>
+    <string name="search_empty_body">Hãy thử từ khóa khác.</string>
+    <string name="search_clear">Xóa từ khóa</string>
+    <string name="search_best_rank">Cao nhất hạng %1$d</string>
+    <string name="search_icon_desc">Tìm kiếm</string>
     <string name="type_movie">Phim</string>
     <string name="type_series">Phim bộ</string>
     <string name="badge_new">MỚI</string>

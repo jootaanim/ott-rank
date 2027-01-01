@@ -37,6 +37,13 @@
     <string name="genre_fnt">奇幻</string>
     <string name="genre_rly">實境</string>
     <string name="genre_hst">歷史</string>
+    <string name="search_placeholder">搜尋節目・電影名稱</string>
+    <string name="search_results_count">搜尋結果 %1$d 筆</string>
+    <string name="search_empty_title">找不到「%1$s」的搜尋結果</string>
+    <string name="search_empty_body">請試試其他關鍵字。</string>
+    <string name="search_clear">清除搜尋字詞</string>
+    <string name="search_best_rank">最高第 %1$d 名</string>
+    <string name="search_icon_desc">搜尋</string>
     <string name="type_movie">電影</string>
     <string name="type_series">影集</string>
     <string name="badge_new">NEW</string>

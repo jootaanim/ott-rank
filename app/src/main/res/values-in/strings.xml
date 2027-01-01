@@ -37,6 +37,13 @@
     <string name="genre_fnt">Fantasi</string>
     <string name="genre_rly">Realitas</string>
     <string name="genre_hst">Sejarah</string>
+    <string name="search_placeholder">Cari acara dan film</string>
+    <string name="search_results_count">%1$d hasil</string>
+    <string name="search_empty_title">Tidak ada hasil untuk \'%1$s\'</string>
+    <string name="search_empty_body">Coba kata kunci lain.</string>
+    <string name="search_clear">Hapus pencarian</string>
+    <string name="search_best_rank">Terbaik ke-%1$d</string>
+    <string name="search_icon_desc">Cari</string>
     <string name="type_movie">Film</string>
     <string name="type_series">Serial</string>
     <string name="badge_new">BARU</string>

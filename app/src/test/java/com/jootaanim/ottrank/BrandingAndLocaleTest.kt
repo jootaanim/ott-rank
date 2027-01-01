@@ -153,10 +153,13 @@ class BrandingAndLocaleTest {
                 R.string.detail_rank_value, R.string.detail_no_platform, R.string.empty_title,
                 R.string.empty_body, R.string.toast_updated, R.string.toast_offline,
                 R.string.toast_refresh_failed, R.string.toast_cant_open_browser,
+                R.string.search_placeholder, R.string.search_results_count, R.string.search_empty_title,
+                R.string.search_empty_body, R.string.search_clear, R.string.search_best_rank,
+                R.string.search_icon_desc,
             )) {
                 assertTrue("non-blank $tag ${c.getString(id)}", c.getString(id).isNotBlank())
             }
-            assertEquals("v1.0.1", c.getString(R.string.app_version_label))
+            assertEquals("v1.0.2", c.getString(R.string.app_version_label))
             assertEquals("psdus", c.getString(R.string.operator_name))
             assertEquals("psdus0331@gmail.com", c.getString(R.string.contact_email))
             assertEquals("com.jootaanim.ottrank", c.getString(R.string.app_package))
@@ -301,6 +304,8 @@ class BrandingAndLocaleTest {
             assertTrue(c.getString(R.string.detail_rank_value, 3).isNotBlank())
             assertTrue(c.getString(R.string.label_weeks_top10, 4).isNotBlank())
             assertTrue(c.getString(R.string.updated_at, "2027-01-01 12:30").isNotBlank())
+            assertTrue(c.getString(R.string.search_results_count, 3).isNotBlank())
+            assertTrue(c.getString(R.string.search_empty_title, "OOO").isNotBlank())
             assertEquals(10, locales.size)
         }
     }
@@ -324,6 +329,33 @@ class BrandingAndLocaleTest {
                 assertEquals("Netflix 공식 보기", cta)
             }
         }
+    }
+
+    @Test
+    fun searchStrings_translatedInAllTenLocales_andKoreanMatchesSpec() {
+        for (tag in locales) {
+            val c = localized(tag)
+            val placeholder = c.getString(R.string.search_placeholder)
+            assertTrue("$tag placeholder", placeholder.isNotBlank())
+            val count = c.getString(R.string.search_results_count, 3)
+            assertTrue("$tag count=$count", count.contains("3"))
+            val empty = c.getString(R.string.search_empty_title, "OOO")
+            assertTrue("$tag empty=$empty", empty.contains("OOO"))
+            assertTrue("$tag empty body", c.getString(R.string.search_empty_body).isNotBlank())
+            assertTrue("$tag clear", c.getString(R.string.search_clear).isNotBlank())
+            val best = c.getString(R.string.search_best_rank, 2)
+            assertTrue("$tag best=$best", best.contains("2"))
+            if (tag != "en") {
+                assertFalse("$tag search_placeholder translated", placeholder == "Search programs and movies")
+                assertFalse("$tag search_clear translated", c.getString(R.string.search_clear) == "Clear search")
+            }
+        }
+        val ko = localized("ko")
+        assertEquals("프로그램명·영화 제목 검색", ko.getString(R.string.search_placeholder))
+        assertEquals("검색 결과 5건", ko.getString(R.string.search_results_count, 5))
+        assertEquals("'OOO' 검색 결과가 없어요", ko.getString(R.string.search_empty_title, "OOO"))
+        assertEquals("검색어 지우기", ko.getString(R.string.search_clear))
+        assertEquals("최고 2위", ko.getString(R.string.search_best_rank, 2))
     }
 
     // ───────────── 앱 이름 변경: 초간단OTT인기순위 · 옛 이름 잔존 0건 ─────────────

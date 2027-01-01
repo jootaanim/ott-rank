@@ -1,6 +1,8 @@
 package com.jootaanim.ottrank
 
 import org.json.JSONObject
+import java.text.Normalizer
+import java.util.Locale
 
 /** 국가 — 이름은 한국어/영어 두 가지(기타 언어는 영어 폴백). */
 data class Country(val code: String, val nameEn: String, val nameKo: String) {
@@ -441,6 +443,102 @@ object RankEngine {
             val list = data.current[country]?.get(p.id) ?: continue
             if (list.isNotEmpty()) out.add(p to list)
         }
+        return out
+    }
+
+    // ───────────────────────── 프로그램명 검색 (v1.0.2) ─────────────────────────
+
+    /**
+     * 검색 비교용 정규화 — 유니코드 NFKC · 소문자 · 문자/숫자만 남긴다.
+     *  - 대소문자 무시: "MISSION" == "mission"
+     *  - 공백 무시: "시 그널" == "시그널", "mission cross" == "Mission: Cross 2"
+     *  - 문장부호(콜론·하이픈·따옴표 등)도 무시해 사용자가 자연스럽게 입력한 제목과 맞춘다.
+     */
+    fun normalizeSearch(s: String): String {
+        val nfkc = Normalizer.normalize(s, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+        val out = StringBuilder(nfkc.length)
+        for (ch in nfkc) {
+            if (ch.isLetterOrDigit()) out.append(ch)
+        }
+        return out.toString()
+    }
+
+    /**
+     * 선택한 국가의 전체 데이터(JustWatch 현재·기간 누적 전체 OTT + Netflix 공식 Top 10)에서
+     * 제목 부분 일치 검색. 같은 작품(id)이 여러 OTT·기간·Top 10 차트에 중복 등장하면 하나로 병합해
+     *  - 모든 OTT 배지(플랫폼 합집합, 데이터 순서)
+     *  - 가장 높은(숫자가 작은) 순위
+     *  - 그 최고 순위가 속한 출처(JustWatch / Netflix 공식)
+     * 를 가진 항목 하나로 돌려준다. 결과는 최고 순위 오름차순 · 제목 순으로 정렬한다.
+     */
+    fun searchTitles(data: RankingData, country: String, query: String): List<TitleItem> {
+        val q = normalizeSearch(query)
+        if (q.isEmpty()) return emptyList()
+
+        val groups = LinkedHashMap<String, MutableList<TitleItem>>()
+        fun addAll(list: List<TitleItem>) {
+            for (it in list) {
+                val key = if (it.id.isNotBlank()) it.id else "t:" + normalizeSearch(it.title)
+                groups.getOrPut(key) { ArrayList() }.add(it)
+            }
+        }
+        // JustWatch 현재 — 전체 OTT 목록 + OTT별 목록
+        data.current[country]?.values?.forEach { addAll(it) }
+        // JustWatch 기간 누적(1일·1주·1달·1년) — 전체 OTT + OTT별
+        for (p in PERIODS) {
+            if (p == P_NOW) continue
+            data.periods[p]?.get(country)?.values?.forEach { addAll(it) }
+        }
+        // Netflix 공식 Top 10 (주간·4주·52주)
+        data.netflix?.countries?.get(country)?.let { byKey ->
+            for (k in listOf("week", "month", "year")) addAll(byKey[k] ?: emptyList())
+        }
+
+        val out = ArrayList<TitleItem>()
+        for (occurrences in groups.values) {
+            if (occurrences.isEmpty()) continue
+            val first = occurrences.first()
+            if (!normalizeSearch(first.title).contains(q)) continue
+
+            // 최고 순위(숫자가 가장 작은 항목). 동률이면 JustWatch 를 우선한다.
+            val best = occurrences.minWithOrNull(
+                compareBy<TitleItem> { it.rank }.thenBy { if (it.source == TitleItem.SRC_NF) 1 else 0 }
+            ) ?: first
+            // 포스터·줄거리·장르·연도가 가장 풍부한 항목을 본문으로 삼는다.
+            val rich = occurrences.maxByOrNull { o ->
+                (if (o.poster.isNotBlank()) 2 else 0) +
+                    (if (o.desc.isNotBlank()) 2 else 0) +
+                    (if (o.year > 0) 1 else 0) +
+                    o.genres.size +
+                    (if (o.platforms.isNotEmpty()) 1 else 0)
+            } ?: first
+
+            // 모든 OTT 배지 — 등장한 모든 목록의 플랫폼 합집합(데이터 순서 유지).
+            val platSet = LinkedHashSet<String>()
+            for (o in occurrences) for (pid in o.platforms) platSet.add(pid)
+            val ordered = ArrayList<String>(platSet.size)
+            for (p in data.platforms) if (platSet.contains(p.id)) ordered.add(p.id)
+            for (pid in platSet) if (data.platforms.none { it.id == pid }) ordered.add(pid)
+
+            val merged = rich.copy(
+                rank = best.rank,
+                platforms = ordered,
+                source = best.source,
+                delta = best.delta,
+                isNew = best.isNew,
+                score = occurrences.maxOfOrNull { it.score } ?: rich.score,
+                samples = occurrences.maxOfOrNull { it.samples } ?: rich.samples,
+                weeks = occurrences.maxOfOrNull { it.weeks } ?: rich.weeks,
+                views = occurrences.maxOfOrNull { it.views } ?: rich.views,
+                hours = occurrences.maxOfOrNull { it.hours } ?: rich.hours,
+            )
+            out.add(merged)
+        }
+        out.sortWith(
+            compareBy<TitleItem> { it.rank }
+                .thenBy { normalizeSearch(it.title) }
+                .thenBy { it.title }
+        )
         return out
     }
 }

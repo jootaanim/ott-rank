@@ -16,7 +16,7 @@ ADMOB_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/6300978111"
 PRIVACY_URL = "https://jootaanim.github.io/ott-rank/privacy-policy.html"
 CONTACT_URL = "https://jootaanim.github.io/ott-rank/contact.html"
 DATA_URL = "https://jootaanim.github.io/ott-rank/data/rankings.json"
-VERSION_LABEL = "v1.0.1"
+VERSION_LABEL = "v1.0.2"
 
 LANGS = [
     ("values", 0),          # en (default)
@@ -102,6 +102,24 @@ k("genre_crm", "Crime", "범죄", "犯罪", "犯罪", "Crimen", "Crime", "Krimi"
 k("genre_fnt", "Fantasy", "판타지", "ファンタジー", "奇幻", "Fantasía", "Fantasia", "Fantasy", "Fantastique", "Fantasi", "Giả tưởng")
 k("genre_rly", "Reality", "리얼리티", "リアリティ", "實境", "Realidad", "Reality", "Reality", "Téléréalité", "Realitas", "Thực tế")
 k("genre_hst", "History", "역사", "歴史", "歷史", "Historia", "História", "Geschichte", "Histoire", "Sejarah", "Lịch sử")
+
+# ── 프로그램명 검색창 (v1.0.2) ──
+k("search_placeholder", "Search programs and movies", "프로그램명·영화 제목 검색", "番組名・映画タイトルを検索", "搜尋節目・電影名稱",
+  "Buscar programas y películas", "Buscar programas e filmes", "Sendungen und Filme suchen", "Rechercher programmes et films",
+  "Cari acara dan film", "Tìm chương trình, phim")
+k("search_results_count", "%1$d results", "검색 결과 %1$d건", "検索結果 %1$d件", "搜尋結果 %1$d 筆",
+  "%1$d resultados", "%1$d resultados", "%1$d Treffer", "%1$d résultats", "%1$d hasil", "%1$d kết quả")
+k("search_empty_title", "No results for '%1$s'", "'%1$s' 검색 결과가 없어요", "「%1$s」の検索結果がありません", "找不到「%1$s」的搜尋結果",
+  "No hay resultados para '%1$s'", "Nenhum resultado para '%1$s'", "Keine Treffer für '%1$s'", "Aucun résultat pour « %1$s »",
+  "Tidak ada hasil untuk '%1$s'", "Không có kết quả cho '%1$s'")
+k("search_empty_body", "Try a different keyword.", "다른 검색어로 찾아보세요.", "別のキーワードで検索してみてください。", "請試試其他關鍵字。",
+  "Prueba con otra palabra.", "Tente outra palavra-chave.", "Versuchen Sie einen anderen Suchbegriff.", "Essayez un autre mot-clé.",
+  "Coba kata kunci lain.", "Hãy thử từ khóa khác.")
+k("search_clear", "Clear search", "검색어 지우기", "検索語を消去", "清除搜尋字詞", "Borrar búsqueda", "Limpar busca", "Suche löschen",
+  "Effacer la recherche", "Hapus pencarian", "Xóa từ khóa")
+k("search_best_rank", "Best #%1$d", "최고 %1$d위", "最高 %1$d位", "最高第 %1$d 名", "Mejor n.º %1$d", "Melhor nº %1$d", "Beste Nr. %1$d",
+  "Meilleur n° %1$d", "Terbaik ke-%1$d", "Cao nhất hạng %1$d")
+k("search_icon_desc", "Search", "검색", "検索", "搜尋", "Buscar", "Buscar", "Suchen", "Rechercher", "Cari", "Tìm kiếm")
 
 # ── 카드 · 표기 ──
 k("type_movie", "Movie", "영화", "映画", "電影", "Película", "Filme", "Film", "Film", "Film", "Phim")

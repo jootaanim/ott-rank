@@ -2,6 +2,7 @@ package com.jootaanim.ottrank
 
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.junit.After
@@ -378,7 +379,7 @@ class MainActivityTest {
         assertNotNull(findTag(decor(act), "settings_default_country"))
         assertNotNull(findTag(decor(act), "btn_settings_contact"))
         assertNotNull(findTag(decor(act), "btn_settings_privacy"))
-        assertEquals("v1.0.1", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
+        assertEquals("v1.0.2", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
 
         clickTag(decor(act), "tab_rank")
         assertEquals(MainActivity.TAB_RANK, act.tab)
@@ -595,10 +596,163 @@ class MainActivityTest {
         clickTag(decor(act), "filter_platform")
         clickTag(decor(act), "opt_platform_nfx")
         clickTag(decor(act), "period_1d")
+        typeSearch(act, "시그널")
         val outState = android.os.Bundle()
         act.onSaveInstanceState(outState)
         assertEquals("JP", outState.getString("country"))
         assertEquals("nfx", outState.getString("platform"))
         assertEquals("1d", outState.getString("period"))
+        assertEquals("시그널", outState.getString("searchQuery"))
+    }
+
+    // ───────────────────────── v1.0.2 프로그램명 검색창 ─────────────────────────
+
+    private fun typeSearch(act: MainActivity, query: String) {
+        val input = findTag(decor(act), "search_input") as EditText
+        input.setText(query)
+        idle()
+        layoutActivity(act)
+    }
+
+    private fun badgeTags(act: MainActivity, cardIndex: Int): List<String> {
+        val flow = findTag(decor(act), "search_platforms_$cardIndex") ?: return emptyList()
+        return findAllTags(flow, "badge_").map { it.tag.toString() }
+    }
+
+    @Test
+    fun searchBar_isOnHome_withMagnifierPlaceholderAndHiddenClearButton() {
+        val act = launchMain()
+        val bar = findTag(decor(act), "search_bar")
+        assertNotNull("검색창", bar)
+        assertNotNull(findTag(decor(act), "search_icon"))
+        val input = findTag(decor(act), "search_input") as EditText
+        assertEquals("프로그램명·영화 제목 검색", input.hint.toString())
+        assertEquals("", input.text.toString())
+        // 입력 전에는 × 지우기 버튼이 숨겨져 있다
+        assertEquals(View.GONE, findTag(decor(act), "search_clear")!!.visibility)
+        // 검색창은 헤더 아래 · 기간 칩 위에 있다
+        layoutActivity(act)
+        val page = findTag(decor(act), "rank_screen")!!
+        val header = verticalRange(page, findTag(decor(act), "rank_header")!!)!!
+        val barRange = verticalRange(page, bar!!)!!
+        val period = verticalRange(page, findTag(decor(act), "period_7d")!!)!!
+        assertTrue("header ${header[1]} <= search ${barRange[0]}", header[1] <= barRange[0])
+        assertTrue("search ${barRange[1]} <= period ${period[0]}", barRange[1] <= period[0])
+        assertTrue("search height=${bar.height}", bar.height >= act.dp(48f))
+    }
+
+    @Test
+    fun search_koreanQuery_mergesResults_showsAllOttBadgesAndCount_andClearRestoresBannerAndList() {
+        val act = launchMain()
+        // 기간 1주 → 누적 안내 배너가 보이는 상태에서 검색 시작
+        clickTag(decor(act), "period_7d")
+        assertNotNull(findTag(decor(act), "period_banner"))
+
+        typeSearch(act, "시그널")
+        assertEquals("시그널", act.searchQuery)
+        // 필터·배너와 무관하게 국가 전체 목록에서 찾는다 — 누적 배너는 숨고 결과 건수만 작게 표시
+        assertNull(findTag(decor(act), "period_banner"))
+        assertNull(findTag(decor(act), "rank_card_1"))
+        assertEquals("검색 결과 1건", textOf(findTag(decor(act), "search_results_count")))
+        // 입력 중에는 × 지우기 버튼이 보인다
+        assertEquals(View.VISIBLE, findTag(decor(act), "search_clear")!!.visibility)
+
+        val card = findTag(decor(act), "search_result_card_0")!!
+        assertEquals("시그널", (findTag(card, "search_title_0") as TextView).text.toString())
+        assertEquals("최고 1위", textOf(findTag(card, "search_best_rank_0")))
+        assertTrue(textOf(findTag(card, "search_source_0")).contains("JustWatch"))
+        // 모든 OTT 배지 — nfx · tvk 두 개
+        assertEquals(listOf("badge_nfx", "badge_tvk"), badgeTags(act, 0))
+        assertNotNull(findTag(card, "poster_42257"))
+
+        // × 버튼 → 검색어 비우고 원래의 기간/OTT/장르 순위 목록 + 누적 배너로 즉시 복귀
+        clickTag(decor(act), "search_clear")
+        assertEquals("", act.searchQuery)
+        assertEquals("", (findTag(decor(act), "search_input") as EditText).text.toString())
+        assertEquals(View.GONE, findTag(decor(act), "search_clear")!!.visibility)
+        assertNull(findTag(decor(act), "search_results_count"))
+        assertNotNull("누적 배너 복귀", findTag(decor(act), "period_banner"))
+        assertNotNull("원래 순위 목록 복귀", findTag(decor(act), "rank_card_1"))
+        assertEquals("7d", act.period)
+    }
+
+    @Test
+    fun search_englishCaseInsensitive_ignoresFilters_findsNetflixOfficial_andOpensDetail() {
+        val act = launchMain()
+        // 필터를 걸어도 검색 중에는 국가 전체 목록에서 찾는다 (TVING·드라마 필터 + 1주)
+        clickTag(decor(act), "filter_platform")
+        clickTag(decor(act), "opt_platform_tvk")
+        clickTag(decor(act), "filter_genre")
+        clickTag(decor(act), "opt_genre_drm")
+        clickTag(decor(act), "period_7d")
+        assertEquals("tvk", act.platform)
+        assertEquals("drm", act.genre)
+
+        typeSearch(act, "MISSION")
+        assertEquals("검색 결과 1건", textOf(findTag(decor(act), "search_results_count")))
+        assertNull(findTag(decor(act), "period_banner"))
+        val card = findTag(decor(act), "search_result_card_0")!!
+        assertEquals("Mission: Cross 2", (findTag(card, "search_title_0") as TextView).text.toString())
+        assertTrue(textOf(findTag(card, "search_source_0")).contains("Netflix Tudum Top 10"))
+        assertEquals("최고 1위", textOf(findTag(card, "search_best_rank_0")))
+        assertEquals(listOf("badge_nfx"), badgeTags(act, 0))
+
+        // 검색 결과 카드를 누르면 기존과 같은 작품 상세 시트가 열린다
+        clickTag(decor(act), "search_result_card_0")
+        assertNotNull(findTag(decor(act), "detail_sheet"))
+        assertEquals("Mission: Cross 2", (findTag(decor(act), "detail_title") as TextView).text.toString())
+        // 닫으면 검색어·검색 결과가 그대로 유지된다
+        clickTag(decor(act), "detail_close")
+        assertNull(findTag(decor(act), "detail_sheet"))
+        assertEquals("MISSION", (findTag(decor(act), "search_input") as EditText).text.toString())
+        assertNotNull(findTag(decor(act), "search_result_card_0"))
+        // 작은 대문자/공백 무시 검색도 같은 결과
+        typeSearch(act, "miss ion")
+        assertEquals("Mission: Cross 2", textOf(findTag(decor(act), "search_title_0")))
+    }
+
+    @Test
+    fun search_emptyResult_showsFriendlyEmptyState_andClearButtonReturnsToList() {
+        val act = launchMain()
+        typeSearch(act, "없는작품zzz")
+        assertEquals("검색 결과 0건", textOf(findTag(decor(act), "search_results_count")))
+        assertNull(findTag(decor(act), "search_result_card_0"))
+        assertNotNull(findTag(decor(act), "search_empty_state"))
+        assertEquals("'없는작품zzz' 검색 결과가 없어요", textOf(findTag(decor(act), "search_empty_title")))
+        assertNotNull(findTag(decor(act), "search_empty_body"))
+        val clearBtn = findTag(decor(act), "search_empty_clear") as TextView
+        assertEquals("검색어 지우기", clearBtn.text.toString())
+        assertTrue("빈 상태 버튼 터치 높이=${clearBtn.height}", clearBtn.height == 0 || clearBtn.height >= act.dp(40f))
+
+        clickTag(decor(act), "search_empty_clear")
+        assertEquals("", act.searchQuery)
+        assertNull(findTag(decor(act), "search_empty_state"))
+        assertNotNull(findTag(decor(act), "rank_card_1"))
+        assertEquals("", (findTag(decor(act), "search_input") as EditText).text.toString())
+    }
+
+    @Test
+    fun search_whitespaceOnly_showsNormalRankingList() {
+        val act = launchMain()
+        typeSearch(act, "   ")
+        assertEquals("   ", act.searchQuery)
+        assertNull(findTag(decor(act), "search_results_count"))
+        assertNotNull(findTag(decor(act), "rank_card_1"))
+        assertNotNull(findTag(decor(act), "basis_note"))
+        clickTag(decor(act), "search_clear")
+        assertEquals("", act.searchQuery)
+    }
+
+    @Test
+    fun search_typingKeepsInputFocusAndSameViewInstance() {
+        val act = launchMain()
+        val before = findTag(decor(act), "search_input") as EditText
+        before.requestFocus()
+        before.setText("시")
+        idle()
+        val after = findTag(decor(act), "search_input") as EditText
+        assertTrue("입력 중 화면 전체를 다시 그리지 않아 같은 입력창을 유지", before === after)
+        assertTrue("포커스 유지", after.hasFocus())
+        assertEquals("시", after.text.toString())
     }
 }

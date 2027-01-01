@@ -5,7 +5,7 @@
     <string name="contact_page_url" translatable="false">https://jootaanim.github.io/ott-rank/contact.html</string>
     <string name="data_url" translatable="false">https://jootaanim.github.io/ott-rank/data/rankings.json</string>
     <string name="admob_banner_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
-    <string name="app_version_label" translatable="false">v1.0.1</string>
+    <string name="app_version_label" translatable="false">v1.0.2</string>
     <string name="operator_name" translatable="false">psdus</string>
     <string name="contact_email" translatable="false">psdus0331@gmail.com</string>
     <string name="app_package" translatable="false">com.jootaanim.ottrank</string>
@@ -45,6 +45,13 @@
     <string name="genre_fnt">Fantasy</string>
     <string name="genre_rly">Reality</string>
     <string name="genre_hst">History</string>
+    <string name="search_placeholder">Search programs and movies</string>
+    <string name="search_results_count">%1$d results</string>
+    <string name="search_empty_title">No results for \'%1$s\'</string>
+    <string name="search_empty_body">Try a different keyword.</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_best_rank">Best #%1$d</string>
+    <string name="search_icon_desc">Search</string>
     <string name="type_movie">Movie</string>
     <string name="type_series">Series</string>
     <string name="badge_new">NEW</string>

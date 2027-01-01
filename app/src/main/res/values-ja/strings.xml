@@ -37,6 +37,13 @@
     <string name="genre_fnt">ファンタジー</string>
     <string name="genre_rly">リアリティ</string>
     <string name="genre_hst">歴史</string>
+    <string name="search_placeholder">番組名・映画タイトルを検索</string>
+    <string name="search_results_count">検索結果 %1$d件</string>
+    <string name="search_empty_title">「%1$s」の検索結果がありません</string>
+    <string name="search_empty_body">別のキーワードで検索してみてください。</string>
+    <string name="search_clear">検索語を消去</string>
+    <string name="search_best_rank">最高 %1$d位</string>
+    <string name="search_icon_desc">検索</string>
     <string name="type_movie">映画</string>
     <string name="type_series">シリーズ</string>
     <string name="badge_new">NEW</string>
