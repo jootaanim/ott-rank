@@ -232,15 +232,53 @@ class HistoryTest(unittest.TestCase):
         daily = collect.update_daily_snapshot({}, cur, "2027-01-01")
         self.assertEqual(daily["runs"], 1)
         self.assertEqual(daily["countries"]["KR"]["all"]["1"]["pts"], 30)
-        self.assertEqual(daily["countries"]["KR"]["all"]["2"]["pts"], 29)
+        # 1위=30점 … 100위=1점 선형 배점 → 2위는 29.71점
+        self.assertAlmostEqual(daily["countries"]["KR"]["all"]["2"]["pts"], 29.71, places=2)
         daily = collect.update_daily_snapshot(daily, cur, "2027-01-01")
         self.assertEqual(daily["runs"], 2)
         self.assertEqual(daily["countries"]["KR"]["all"]["1"]["n"], 2)
         self.assertEqual(daily["countries"]["KR"]["all"]["1"]["pts"], 60)
+        self.assertAlmostEqual(daily["countries"]["KR"]["all"]["2"]["pts"], 59.42, places=2)
         # 새 날짜면 초기화
         fresh = collect.update_daily_snapshot(daily, cur, "2027-01-02")
         self.assertEqual(fresh["date"], "2027-01-02")
         self.assertEqual(fresh["runs"], 1)
+
+    def test_period_points_spans_top_100_linearly(self):
+        # 1일·1주·1달·1년 누적 목록 100개 — 1위=30점 … 100위=1점
+        self.assertEqual(collect.period_points(1), 30.0)
+        self.assertEqual(collect.period_points(100), 1.0)
+        self.assertAlmostEqual(collect.period_points(2), 29.71, places=2)
+        pts = [collect.period_points(r) for r in range(1, 101)]
+        self.assertEqual(pts, sorted(pts, reverse=True))
+        self.assertEqual(len(set(pts)), 100)
+        # 범위를 벗어난 순위는 1~100으로 고정
+        self.assertEqual(collect.period_points(0), 30.0)
+        self.assertEqual(collect.period_points(150), 1.0)
+
+    def test_daily_snapshot_keeps_top100_and_aggregates_100(self):
+        def items_of(n):
+            return [{"id": str(i), "title": f"T{i}", "year": 2020, "type": "S", "genres": ["drm"],
+                     "poster": "p", "desc": "", "rank": i, "platforms": ["nfx"], "delta": 0, "isNew": False}
+                    for i in range(1, n + 1)]
+        items = items_of(100)
+        cur = {"KR": {"platforms": ["nfx"], "lists": {"all": items, "nfx": [dict(x) for x in items]}}}
+        daily = collect.update_daily_snapshot({}, cur, "2027-01-01")
+        self.assertEqual(len(daily["countries"]["KR"]["all"]), 100)
+        self.assertEqual(len(daily["countries"]["KR"]["nfx"]), 100)
+        out = collect.aggregate_period([daily], "KR", "all")
+        self.assertEqual(len(out), 100)
+        self.assertEqual([o["rank"] for o in out], list(range(1, 101)))
+        self.assertEqual(out[0]["id"], "1")
+        self.assertEqual(out[0]["score"], 100)
+        self.assertEqual(out[99]["id"], "100")
+        self.assertEqual(out[99]["score"], 3)
+        # 목록이 100개를 넘어도 스냅샷은 상위 100개만 유지
+        more = items + [dict(x, id=str(1000 + i), rank=100 + i) for i, x in enumerate(items_of(10), start=1)]
+        cur2 = {"KR": {"platforms": ["nfx"], "lists": {"all": more}}}
+        daily2 = collect.update_daily_snapshot({}, cur2, "2027-01-02")
+        self.assertEqual(len(daily2["countries"]["KR"]["all"]), 100)
+        self.assertNotIn("1001", daily2["countries"]["KR"]["all"])
 
     def test_aggregate_period_ranks_by_average_points(self):
         # 1일: A 1위(30점) / B 2위(29점), 2일: B 1위(30) / A 2위(29) → 평균 동률(29.5) → id 순

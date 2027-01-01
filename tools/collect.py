@@ -109,9 +109,9 @@ GENRE_BATCH_ALIASES = 40 # 한 GraphQL 요청에 묶는 장르 보강 alias 수 
 # 같은 한도에서 first 100 이면 alias 1개 = 25,300 → 13개(edges 1,300) = 328,900 통과 · 14개(edges 1,400) = 354,200 거부.
 # 그래서 한 요청에 담는 edges(alias 수 × first) 합을 1,350 이하로 묶는다. (first 100 → alias 13개씩)
 GENRE_BATCH_EDGE_BUDGET = 1350
-PERIOD_TOP = 12          # 기간(1일·1주·1달·1년) 집계 상위 개수
-HISTORY_POINTS_CAP = 31  # 점수 = 31 - 순위 → 1위=30점 ... 30위=1점
-HISTORY_MAX_POINTS = 30  # 정규화 기준(1위 점수)
+PERIOD_TOP = 100         # 기간(1일·1주·1달·1년) 집계 상위 개수 (일별 스냅샷도 이 수만큼 누적)
+HISTORY_POINTS_CAP = 31  # (이전 점수식 31-순위 참고값) 이제 period_points() 선형 배점을 쓴다
+HISTORY_MAX_POINTS = 30  # 정규화 기준(1위 점수) — 1위=30점 … PERIOD_TOP위=1점
 
 PERIOD_WINDOWS = [("1d", 1), ("7d", 7), ("30d", 30), ("365d", 365)]
 
@@ -674,8 +674,16 @@ def ranks_snapshot(current: dict) -> dict:
 
 # ───────────────────────────── 일별 스냅샷 누적 ─────────────────────────────
 
+def period_points(rank: int) -> float:
+    """기간 누적 점수 — 1위=30점 … PERIOD_TOP위=1점을 선형으로 배분한다(소수 둘째 자리 반올림)."""
+    r = max(1, min(PERIOD_TOP, int(rank)))
+    if r <= 1 or PERIOD_TOP <= 1:
+        return float(HISTORY_MAX_POINTS)
+    return round(HISTORY_MAX_POINTS - (HISTORY_MAX_POINTS - 1) * (r - 1) / (PERIOD_TOP - 1), 2)
+
+
 def update_daily_snapshot(daily: dict, current: dict, kst_date: str) -> dict:
-    """오늘의 일별 파일에 이번 실행의 순위 점수(31-순위)를 누적한다."""
+    """오늘의 일별 파일에 이번 실행의 순위 점수(1위=30점 … PERIOD_TOP위=1점)를 누적한다."""
     if daily.get("date") != kst_date:
         daily = {"date": kst_date, "runs": 0, "countries": {}}
     daily["runs"] = int(daily.get("runs", 0)) + 1
@@ -683,8 +691,8 @@ def update_daily_snapshot(daily: dict, current: dict, kst_date: str) -> dict:
         cd = daily.setdefault("countries", {}).setdefault(code, {})
         for key, items in cdata["lists"].items():
             kd = cd.setdefault(key, {})
-            for it in items[:30]:
-                pts = max(1, HISTORY_POINTS_CAP - it["rank"])
+            for it in items[:PERIOD_TOP]:
+                pts = period_points(it["rank"])
                 rec = kd.get(it["id"])
                 if rec is None:
                     rec = {
@@ -693,17 +701,17 @@ def update_daily_snapshot(daily: dict, current: dict, kst_date: str) -> dict:
                         "pts": 0, "n": 0, "best": 99,
                     }
                     kd[it["id"]] = rec
-                rec["pts"] += pts
+                rec["pts"] = round(rec["pts"] + pts, 2)
                 rec["n"] += 1
                 rec["best"] = min(rec["best"], it["rank"])
                 if it.get("poster"):
                     rec["p"] = it["poster"]
                 if it.get("platforms"):
                     rec["pl"] = it["platforms"]
-        # 오늘 파일이 너무 커지지 않게 상위 60개(전체)·상위 20개(OTT별)만 유지
+        # 오늘 파일이 너무 커지지 않게 목록마다 상위 PERIOD_TOP개만 유지(전체·OTT별 동일)
         for key in list(cd.keys()):
             kd = cd[key]
-            cap = 60 if key == "all" else 20
+            cap = PERIOD_TOP
             if len(kd) > cap:
                 top = sorted(kd.values(), key=lambda r: (-r["pts"], r["best"]))[:cap]
                 cd[key] = {r["id"]: r for r in top}
@@ -734,11 +742,13 @@ def aggregate_period(daily_files: list, code: str, key: str, top: int = PERIOD_T
                 agg = {
                     "id": tid, "title": rec.get("t", ""), "year": rec.get("y", 0), "type": rec.get("ty", "S"),
                     "genres": rec.get("g", []), "poster": rec.get("p", ""), "platforms": rec.get("pl", []),
-                    "pts": 0, "n": 0,
+                    "pts": 0.0, "n": 0, "best": 99,
                 }
                 totals[tid] = agg
-            agg["pts"] += int(rec.get("pts", 0))
+            agg["pts"] += float(rec.get("pts", 0))
             agg["n"] += int(rec.get("n", 0))
+            if rec.get("best") is not None:
+                agg["best"] = min(agg["best"], int(rec.get("best", 99)))
             if rec.get("p"):
                 agg["poster"] = rec["p"]
             if rec.get("pl"):
@@ -750,7 +760,8 @@ def aggregate_period(daily_files: list, code: str, key: str, top: int = PERIOD_T
         avg = agg["pts"] / agg["n"]            # 1..30
         score = int(round(avg / HISTORY_MAX_POINTS * 100))
         ranked.append((avg, score, agg))
-    ranked.sort(key=lambda x: (-x[0], x[2]["id"]))
+    # 평균 점수 내림차순 → 같으면 최고 순위(best) → id 순으로 안정 정렬
+    ranked.sort(key=lambda x: (-x[0], x[2]["best"], x[2]["id"]))
     out = []
     for i, (avg, score, agg) in enumerate(ranked[:top]):
         out.append({
