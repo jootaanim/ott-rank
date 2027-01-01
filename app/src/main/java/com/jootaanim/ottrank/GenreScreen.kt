@@ -63,7 +63,7 @@ internal fun MainActivity.buildGenreScreen(): View {
         )
         addBlock(col, empty)
     } else {
-        // v1.0.3 — 장르별 목록(byGenre 보강 포함) 기준: 장르마다 최소 20개(실제 제공 작품 한도 내)를 보여 준다.
+        // v1.0.3 — 장르별 목록(byGenre 보강 포함) 기준: 장르마다 최소 50개(실제 제공 작품 한도 내)를 보여 준다.
         val genreItems = data.genres.map { g -> g.id to RankEngine.genreItems(data, country, platform, g.id, period) }
             .filter { it.second.isNotEmpty() }
         val counts: List<Pair<String, Int>> = if (genreItems.isNotEmpty()) {

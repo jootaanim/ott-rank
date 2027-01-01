@@ -786,7 +786,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun tvingVarietyFilter_showsAtLeast20FromGenreBoost() {
+    fun tvingVarietyFilter_showsAtLeast50FromGenreBoost() {
         val act = launchMain()
         clickTag(decor(act), "filter_platform")
         clickTag(decor(act), "opt_platform_tvk")
@@ -796,11 +796,19 @@ class MainActivityTest {
         assertEquals("rly", act.genre)
         assumeTrue("v1.0.3 장르 보강 시드 필요", act.data.byGenre.isNotEmpty())
         val expected = RankEngine.listFor(act.data, "KR", "tvk", "rly", "now").items
-        assertTrue("tvk+rly ${expected.size}건", expected.size >= 20)
+        assertTrue("tvk+rly ${expected.size}건", expected.size >= 50)
         assertTrue(expected.all { it.genres.contains("rly") })
         assertEquals("TOP ${expected.size}", textOf(findTag(decor(act), "list_heading")))
-        // 20건은 페이지(30개) 안에 전부 보인다
+        // 30개씩 펼쳐 보여 준다 — '더 보기'로 50개 전부를 확인한다
+        var shown = minOf(30, expected.size)
+        assertEquals(shown, findAllTags(decor(act), "rank_card_").size)
+        while (findTag(decor(act), "load_more") != null) {
+            clickTag(decor(act), "load_more")
+            shown = minOf(shown + 30, expected.size)
+            assertEquals(shown, findAllTags(decor(act), "rank_card_").size)
+        }
         assertEquals(expected.size, findAllTags(decor(act), "rank_card_").size)
+        assertNotNull("${expected.size}위 카드", findTag(decor(act), "rank_card_${expected.size}"))
         assertTrue(texts(act).any { it.contains("예능·리얼리티") })
         // 기존 TVING Top 100 순위 목록은 그대로(왜곡 없음)
         assertEquals(100, act.data.current["KR"]!!["tvk"]!!.size)
@@ -808,7 +816,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun genreTrendTab_showsEveryGenreWith20OrMoreAndVarietyName() {
+    fun genreTrendTab_showsEveryGenreWith50OrMoreAndVarietyName() {
         val act = launchMain()
         assumeTrue("v1.0.3 장르 보강 시드 필요", act.data.byGenre.isNotEmpty())
         clickTag(decor(act), "tab_genre")
@@ -824,10 +832,10 @@ class MainActivityTest {
         collectTexts(rlyCard, rlyTexts)
         assertTrue("rly 카드: $rlyTexts", rlyTexts.contains("예능·리얼리티"))
         val rlyItems = RankEngine.genreItems(act.data, "KR", "tvk", "rly")
-        assertTrue("tvk rly ${rlyItems.size}", rlyItems.size >= 20)
+        assertTrue("tvk rly ${rlyItems.size}", rlyItems.size >= 50)
         for (g in act.data.genres) {
             val n = RankEngine.genreItems(act.data, "KR", "tvk", g.id).size
-            assertTrue("tvk ${g.id} $n", n >= 20)
+            assertTrue("tvk ${g.id} $n", n >= 50)
         }
     }
 

@@ -343,18 +343,18 @@ class ModelTest {
         val rly = data.genres.first { it.id == "rly" }
         assertEquals("Variety & Reality", rly.nameEn)
         assertEquals("예능·리얼리티", rly.nameKo)
-        // 티빙 + 예능·리얼리티 — 보강 목록으로 20개 이상, 모두 rly 장르
+        // 티빙 + 예능·리얼리티 — 보강 목록으로 50개 이상, 모두 rly 장르
         val tvkRly = RankEngine.listFor(data, "KR", "tvk", "rly", "now").items
-        assertTrue("tvk rly ${tvkRly.size}", tvkRly.size >= 20)
+        assertTrue("tvk rly ${tvkRly.size}", tvkRly.size >= 50)
         assertTrue(tvkRly.all { it.genres.contains("rly") })
-        // KR 전체 목록에서 12개 장르 모두 20개 이상
+        // KR 전체 목록에서 12개 장르 모두 50개 이상
         for (g in data.genres) {
             val n = RankEngine.listFor(data, "KR", "all", g.id, "now").items.size
-            assertTrue("KR all ${g.id} $n", n >= 20)
+            assertTrue("KR all ${g.id} $n", n >= 50)
         }
-        // 카탈로그 자체가 20개 미만인 OTT(KR 쿠팡플레이 13개)는 있는 만큼만 정직하게
+        // 카탈로그 자체가 50개 미만인 OTT(KR 쿠팡플레이 13개)는 있는 만큼만 정직하게
         val cou = kr["cou"] ?: emptyList()
-        assertTrue(cou.isNotEmpty() && cou.size < 20)
+        assertTrue(cou.isNotEmpty() && cou.size < 50)
     }
 
     // ───────────────────────── v1.0.2 프로그램명 검색 ─────────────────────────
