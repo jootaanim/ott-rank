@@ -32,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Robolectric API 35 · 1080×1920(360×640dp xxhdpi)에서 검수용 스크린샷을 실제로 렌더해 PNG 로 저장한다.
- * 저장 위치: downloads/ott-rank-v1.0.3/screenshots/
+ * 저장 위치: downloads/ott-rank-v1.0.4/screenshots/
  *
  * v1.0.2 — 실기기와 같은 WindowInsets(statusBar 36dp · displayCutout 8dp · navigationBar 48dp)을 루트에
  * 주입하고, `_sim` 파일은 그 위에 시스템바(시계·신호·배터리·3버튼)를 시뮬레이션해 그려 겹침을 눈으로 검수한다.
@@ -53,7 +53,7 @@ class ScreenshotRenderTest {
             val env = System.getenv("SCREENSHOT_OUT_DIR")
             val candidates = listOfNotNull(
                 env?.takeIf { it.isNotBlank() }?.let { File(it) },
-                File("/workspace/downloads/ott-rank-v1.0.3/screenshots")
+                File("/workspace/downloads/ott-rank-v1.0.4/screenshots")
                     .takeIf { File("/workspace/downloads").isDirectory },
                 File("build/screenshots"),
             )
@@ -284,6 +284,54 @@ class ScreenshotRenderTest {
         assertNotNull(findTag(act.window.decorView, "period_note"))
         assertNotNull(findTag(act.window.decorView, "rank_card_1"))
         save(captureBitmap(act, simulateBars = true), "05_home_netflix_official_sim.png")
+    }
+
+    // ───────────────────────── v1.0.4 검수용 시뮬레이션 스크린샷 ─────────────────────────
+
+    @Test
+    fun renderV104_simScreens_oneDayVariety100AndSettingsShareTop() {
+        val act = launchMain()
+        idle()
+        applyInsets(act)
+        assumeTrue("v1.0.3 TOP 100 시드 필요", act.data.current["KR"]!!["all"]!!.size >= 100)
+
+        // 01 — 한국 + 전체 + 1일 + 예능·리얼리티 → TOP 100 (v1.0.4 기간별 장르 목록)
+        assumeTrue("v1.0.4 기간 byGenre 시드 필요", act.data.periodByGenre.isNotEmpty())
+        clickTag(act.window.decorView, "period_1d")
+        clickTag(act.window.decorView, "filter_genre")
+        clickTag(act.window.decorView, "opt_genre_rly")
+        assertEquals("1d", act.period)
+        assertEquals("rly", act.genre)
+        val items = RankEngine.listFor(act.data, "KR", "all", "rly", "1d").items
+        assertEquals(100, items.size)
+        assertEquals("TOP 100", textOfTag(act, "list_heading"))
+        assertNotNull(findTag(act.window.decorView, "load_more"))
+        save(captureBitmap(act, simulateBars = true), "01_one_day_variety_top_sim.png")
+
+        // 02 — ‘더 보기’로 100위까지 펼친 뒤 99·100위 카드(세 자리 순위 한 줄·잘림 없음)를 화면에 담는다
+        while (findTag(act.window.decorView, "load_more") != null) {
+            clickTag(act.window.decorView, "load_more")
+        }
+        assertEquals(100, findAllTags(act.window.decorView, "rank_card_").size)
+        scrollToTag(act, "rank_card_99")
+        assertNotNull(findTag(act.window.decorView, "rank_num_99"))
+        assertNotNull(findTag(act.window.decorView, "rank_num_100"))
+        save(captureBitmap(act, simulateBars = true), "02_rank99_100_sim.png")
+
+        // 03 — 설정 탭 제일 상단: 앱 공유하기 · 개발자의 다른 앱 보기 카드
+        clickTag(act.window.decorView, "tab_settings")
+        idle()
+        layoutFull(act)
+        val page = findTag(act.window.decorView, "settings_screen") as ViewGroup
+        val shareCard = findTag(act.window.decorView, "settings_share_card")!!
+        val countryCard = findTag(act.window.decorView, "settings_country_card")!!
+        val shareTop = absTop(act, "settings_share_card")
+        val countryTop = absTop(act, "settings_country_card")
+        assertTrue("공유 카드($shareTop)가 기본 국가 카드($countryTop) 위", shareTop < countryTop)
+        assertNotNull(findTag(shareCard, "btn_settings_share"))
+        assertNotNull(findTag(shareCard, "btn_settings_other_apps"))
+        assertEquals("settings_share_card", page.getChildAt(1).tag?.toString())
+        save(captureBitmap(act, simulateBars = true), "03_settings_share_top_sim.png")
     }
 
     // ───────────────────────── v1.0.3 검수용 시뮬레이션 스크린샷 ─────────────────────────

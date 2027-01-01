@@ -1,5 +1,6 @@
 package com.jootaanim.ottrank
 
+import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -865,5 +866,117 @@ class MainActivityTest {
         val searchTexts = ArrayList<String>()
         collectTexts(findTag(decor(act), "search_result_card_0")!!, searchTexts)
         assertFalse(searchTexts.contains("시리즈"))
+    }
+
+    // ───────────────────────── v1.0.4 100위 한 줄 · 1일+장르 100개 · 규칙 14 ─────────────────────────
+
+    @Test
+    fun v104_rank100_isSingleLineAndNotClipped() {
+        val act = launchMain()
+        assumeTrue("TOP 100 시드 필요", act.data.current["KR"]!!["all"]!!.size >= 100)
+        while (findTag(decor(act), "load_more") != null) clickTag(decor(act), "load_more")
+        layoutActivity(act)
+        val tv99 = findTag(decor(act), "rank_num_99") as TextView
+        val tv100 = findTag(decor(act), "rank_num_100") as TextView
+        assertEquals("100", tv100.text.toString())
+        for (tv in listOf(tv99, tv100)) {
+            assertEquals("${tv.text} maxLines", 1, tv.maxLines)
+            val layout = tv.layout
+            assertNotNull("${tv.text} layout", layout)
+            assertEquals("${tv.text} lineCount", 1, layout.lineCount)
+            assertFalse("${tv.text} 두 줄로 접힘", layout.lineCount > 1)
+            assertTrue(
+                "${tv.text} 잘림: line=${layout.getLineWidth(0)} width=${tv.width}",
+                layout.getLineWidth(0) <= tv.width + 0.5f
+            )
+            assertEquals("${tv.text} ellipsis", 0, layout.getEllipsisCount(0))
+            assertTrue("${tv.text} 숫자 영역 폭 ${tv.width}", tv.width >= act.dp(38f))
+        }
+        val slot = findTag(decor(act), "rank_num_100_slot")!!
+        assertTrue("100위 슬롯 폭 ${slot.width}", slot.width >= act.dp(38f))
+        assertEquals(act.dp(40f), slot.width)
+        // 99·100위 카드 모두 존재
+        assertNotNull(findTag(decor(act), "rank_card_99"))
+        assertNotNull(findTag(decor(act), "rank_card_100"))
+    }
+
+    @Test
+    fun v104_oneDayVariety_showsTop100_fromPeriodByGenre() {
+        val act = launchMain()
+        assumeTrue("v1.0.4 기간 byGenre 시드 필요", act.data.periodByGenre.isNotEmpty())
+        clickTag(decor(act), "period_1d")
+        clickTag(decor(act), "filter_genre")
+        clickTag(decor(act), "opt_genre_rly")
+        assertEquals("1d", act.period)
+        assertEquals("all", act.platform)
+        assertEquals("rly", act.genre)
+        val items = RankEngine.listFor(act.data, "KR", "all", "rly", "1d").items
+        assertEquals(100, items.size)
+        assertTrue(items.all { it.genres.contains("rly") })
+        assertEquals("TOP 100", textOf(findTag(decor(act), "list_heading")))
+        assertEquals(30, findAllTags(decor(act), "rank_card_").size)
+        val more = findTag(decor(act), "load_more") as TextView
+        assertTrue("더 보기 문구: ${more.text}", more.text.toString().contains("30 / 100"))
+        while (findTag(decor(act), "load_more") != null) {
+            clickTag(decor(act), "load_more")
+        }
+        assertEquals(100, findAllTags(decor(act), "rank_card_").size)
+        assertNotNull(findTag(decor(act), "rank_card_100"))
+        val expectedBanner = RankEngine.showAccumulatingBanner(
+            "1d", RankEngine.listFor(act.data, "KR", "all", "rly", "1d")
+        )
+        assertEquals(expectedBanner, findTag(decor(act), "period_banner") != null)
+    }
+
+    @Test
+    fun v104_settings_shareAndDeveloperApps_atVeryTop_withExactIntents() {
+        val act = launchMain()
+        clickTag(decor(act), "tab_settings")
+        layoutActivity(act)
+        val page = findTag(decor(act), "settings_screen") as ViewGroup
+        val shareCard = findTag(decor(act), "settings_share_card")!!
+        val shareRange = verticalRange(page, shareCard)!!
+        val countryRange = verticalRange(page, findTag(decor(act), "settings_country_card")!!)!!
+        assertTrue("공유 카드 ${shareRange[0]}~${shareRange[1]} 가 기본 국가 카드 ${countryRange[0]} 위", shareRange[1] <= countryRange[0])
+        // 설정 탭의 첫 번째 카드
+        var firstCardTag: String? = null
+        for (i in 0 until page.childCount) {
+            val c = page.getChildAt(i)
+            val tg = c.tag?.toString() ?: ""
+            if (tg.startsWith("settings_")) {
+                firstCardTag = tg
+                break
+            }
+        }
+        assertEquals("settings_share_card", firstCardTag)
+        assertTrue(textOf(shareCard).contains("앱 공유하기"))
+        assertTrue(textOf(shareCard).contains("개발자의 다른 앱 보기"))
+        val shareBtn = findTag(decor(act), "btn_settings_share")!!
+        val devBtn = findTag(decor(act), "btn_settings_other_apps")!!
+        assertTrue("share height ${shareBtn.height}", shareBtn.height >= act.dp(40f))
+        assertTrue("dev height ${devBtn.height}", devBtn.height >= act.dp(40f))
+
+        // 앱 공유하기 → ACTION_SEND · text/plain · 앱 이름 + 플레이스토어 링크
+        shareBtn.performClick()
+        idle()
+        val chooser = org.robolectric.Shadows.shadowOf(act).nextStartedActivity
+        assertNotNull("공유 시트 인텐트", chooser)
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION")
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertNotNull("공유 대상 인텐트", send)
+        assertEquals(Intent.ACTION_SEND, send!!.action)
+        assertEquals("text/plain", send.type)
+        val shared = send.getStringExtra(Intent.EXTRA_TEXT) ?: ""
+        assertTrue("공유 문구: $shared", shared.contains("초간단OTT인기순위"))
+        assertTrue("공유 링크: $shared", shared.contains("https://play.google.com/store/apps/details?id=com.jootaanim.ottrank"))
+
+        // 개발자의 다른 앱 보기 → ACTION_VIEW · https://jootaanim.github.io/
+        devBtn.performClick()
+        idle()
+        val view = org.robolectric.Shadows.shadowOf(act).nextStartedActivity
+        assertNotNull("다른 앱 보기 인텐트", view)
+        assertEquals(Intent.ACTION_VIEW, view.action)
+        assertEquals("https://jootaanim.github.io/", view.data.toString())
     }
 }

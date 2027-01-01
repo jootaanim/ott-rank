@@ -5,7 +5,9 @@
     <string name="contact_page_url" translatable="false">https://jootaanim.github.io/ott-rank/contact.html</string>
     <string name="data_url" translatable="false">https://jootaanim.github.io/ott-rank/data/rankings.json</string>
     <string name="admob_banner_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
-    <string name="app_version_label" translatable="false">v1.0.3</string>
+    <string name="app_version_label" translatable="false">v1.0.4</string>
+    <string name="play_store_url" translatable="false">https://play.google.com/store/apps/details?id=com.jootaanim.ottrank</string>
+    <string name="developer_apps_url" translatable="false">https://jootaanim.github.io/</string>
     <string name="operator_name" translatable="false">psdus</string>
     <string name="contact_email" translatable="false">psdus0331@gmail.com</string>
     <string name="app_package" translatable="false">com.jootaanim.ottrank</string>
@@ -116,4 +118,8 @@
     <string name="toast_offline">Showing saved data (offline)</string>
     <string name="toast_refresh_failed">Couldn’t load the latest data</string>
     <string name="toast_cant_open_browser">Couldn’t open the browser</string>
+    <string name="share_app">Share this app</string>
+    <string name="developer_apps">See more apps by the developer</string>
+    <string name="toast_share_failed">No app available to share this time</string>
+    <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
 </resources>

@@ -108,4 +108,8 @@
     <string name="toast_offline">顯示已儲存的資料（離線）</string>
     <string name="toast_refresh_failed">無法載入最新資料</string>
     <string name="toast_cant_open_browser">無法開啟瀏覽器</string>
+    <string name="share_app">分享應用程式</string>
+    <string name="developer_apps">查看開發者的其他應用程式</string>
+    <string name="toast_share_failed">找不到可以分享的應用程式</string>
+    <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
 </resources>

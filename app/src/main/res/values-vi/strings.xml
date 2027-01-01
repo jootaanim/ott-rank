@@ -108,4 +108,8 @@
     <string name="toast_offline">Đang hiển thị dữ liệu đã lưu (ngoại tuyến)</string>
     <string name="toast_refresh_failed">Không thể tải dữ liệu mới nhất</string>
     <string name="toast_cant_open_browser">Không thể mở trình duyệt</string>
+    <string name="share_app">Chia sẻ ứng dụng này</string>
+    <string name="developer_apps">Xem các ứng dụng khác của nhà phát triển</string>
+    <string name="toast_share_failed">Không tìm thấy ứng dụng nào để chia sẻ</string>
+    <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
 </resources>

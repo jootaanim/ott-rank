@@ -332,6 +332,60 @@ class ModelTest {
         assertEquals(listOf("대탈출", "무쇠소녀단"), RankEngine.genreItems(d, "KR", "tvk", "rly").map { it.title })
     }
 
+    // ───────────────────────── v1.0.4 기간별 장르(byGenre) ─────────────────────────
+
+    @Test
+    fun v104_periodByGenre_parsesForPeriodTabs_andFallsBackWhenAbsent() {
+        val json = """{"schema":1,"periodMeta":{"1d":{"days":1,"samples":1,"partial":false}},
+            "current":{"KR":{"lists":{"all":[{"id":"1","title":"드라마A","genres":["drm"],"rank":1}]}}},
+            "periods":{"1d":{"KR":{
+              "all":[{"id":"1","title":"드라마A","genres":["drm"],"rank":1,"score":100,"samples":1}],
+              "byGenre":{"all":{"rly":[
+                {"id":"10","title":"예능A","genres":["rly"],"rank":1,"score":100,"samples":1},
+                {"id":"11","title":"예능B","genres":["rly","cmy"],"rank":2,"score":99,"samples":1}]}}},
+              "US":{"all":[{"id":"20","title":"Drama US","genres":["drm"],"rank":1,"score":100,"samples":1}]}}},
+            "genres":[{"id":"drm","nameEn":"Drama","nameKo":"드라마"},{"id":"rly","nameEn":"Variety & Reality","nameKo":"예능·리얼리티"}]}"""
+        val d = RankingParser.parse(json)
+        // 기간 byGenre 파싱 — KR/all/rly 2개
+        assertEquals(2, d.periodByGenre["1d"]!!["KR"]!!["all"]!!["rly"]!!.size)
+        // byGenre 는 기간 목록(플랫폼 키)에 섞이지 않는다
+        assertEquals(setOf("all"), d.periods["1d"]!!["KR"]!!.keys)
+        assertEquals(1, d.periods["1d"]!!["KR"]!!["all"]!!.size)
+        // 1일 + 예능·리얼리티 → 기간별 장르 목록을 그대로 보여 준다(순위·점수 유지)
+        val rly = RankEngine.listFor(d, "KR", "all", "rly", "1d")
+        assertEquals(TitleItem.SRC_JW, rly.sourceKind)
+        assertEquals(listOf("예능A", "예능B"), rly.items.map { it.title })
+        assertEquals(listOf(1, 2), rly.items.map { it.rank })
+        assertFalse(rly.partial)
+        // byGenre 가 없는 기간(7d)은 기존 기간 목록 필터로 폴백(비어 있음)
+        assertTrue(RankEngine.listFor(d, "KR", "all", "rly", "7d").items.isEmpty())
+        // byGenre 가 없는 국가(US)는 기존 기간 목록에서 장르로 걸러 폴백
+        assertTrue(RankEngine.listFor(d, "US", "all", "rly", "1d").items.isEmpty())
+        assertEquals(listOf("드라마A"), RankEngine.listFor(d, "KR", "all", "drm", "1d").items.map { it.title })
+        // OTT별 키(all 이 아닌 tvk)는 byGenre 가 없으니 폴백
+        assertTrue(RankEngine.listFor(d, "KR", "tvk", "rly", "1d").items.isEmpty())
+    }
+
+    @Test
+    fun seed_v104_periodGenre_listsHave100ForKrAllGenres() {
+        assumeTrue("v1.0.4 수집 데이터(기간 byGenre) 필요", data.periodByGenre.isNotEmpty())
+        for (period in listOf("1d", "7d", "30d", "365d")) {
+            for (g in data.genres) {
+                val items = RankEngine.listFor(data, "KR", "all", g.id, period).items
+                assertTrue("$period KR all ${g.id} ${items.size}", items.size >= 100)
+                assertTrue("$period KR all ${g.id} 장르", items.all { it.genres.contains(g.id) })
+                assertEquals("$period KR all ${g.id} 순위", (1..items.size).toList(), items.map { it.rank })
+            }
+        }
+        // 사용자 확인 조합 — 1일 + 한국 + 전체 + 예능·리얼리티 = TOP 100
+        val oneDayRly = RankEngine.listFor(data, "KR", "all", "rly", "1d").items
+        assertEquals(100, oneDayRly.size)
+        assertTrue(oneDayRly.all { it.genres.contains("rly") })
+        // 다른 국가는 기간 byGenre 가 없어 기존 기간 목록에서 걸러 낸다
+        val us = RankEngine.listFor(data, "US", "all", "rly", "1d").items
+        assertTrue(us.all { it.genres.contains("rly") })
+    }
+
     @Test
     fun seed_v103_hasTop100AndGenreBoostForEveryGenre() {
         assumeTrue("v1.0.3 수집 데이터(byGenre) 필요", data.byGenre.isNotEmpty())

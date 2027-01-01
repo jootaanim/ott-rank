@@ -16,6 +16,15 @@ internal fun MainActivity.buildSettingsScreen(): View {
 
     addBlock(col, sectionHeader(getString(R.string.settings_title), getString(R.string.settings_sub)), bottomDp = 14f)
 
+    // ── 규칙 14 — 앱 공유하기 · 개발자의 다른 앱 보기 (설정 탭 제일 상단 첫 카드) ──
+    val shareCard = cardBox(18f, 6f).apply { tag = "settings_share_card" }
+    shareCard.addView(linkRow(getString(R.string.share_app), "btn_settings_share") { shareApp() })
+    shareCard.addView(dividerView(), LinearLayout.LayoutParams(MATCH, dp(1f)))
+    shareCard.addView(
+        linkRow(getString(R.string.developer_apps), "btn_settings_other_apps") { openDeveloperApps() }
+    )
+    addBlock(col, shareCard, bottomDp = 16f)
+
     // ── 기본 국가 ──
     val countryCard = cardBox(18f, 16f).apply { tag = "settings_country_card" }
     countryCard.addView(styledText(getString(R.string.section_default_country), 15f, p.text, bold = true))

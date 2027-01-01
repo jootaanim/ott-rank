@@ -108,4 +108,8 @@
     <string name="toast_offline">저장된 데이터로 보여 드려요 (오프라인)</string>
     <string name="toast_refresh_failed">최신 데이터를 불러오지 못했어요</string>
     <string name="toast_cant_open_browser">브라우저를 열지 못했어요</string>
+    <string name="share_app">앱 공유하기</string>
+    <string name="developer_apps">개발자의 다른 앱 보기</string>
+    <string name="toast_share_failed">공유할 앱을 찾지 못했어요</string>
+    <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
 </resources>

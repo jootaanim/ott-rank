@@ -15,6 +15,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.widget.TextViewCompat
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -385,6 +386,50 @@ internal fun MainActivity.metaLine(item: TitleItem, textSizeSp: Float, includeGe
     return row
 }
 
+/**
+ * 순위 숫자 슬롯(v1.0.4) — 세 자리 순위(`100`)도 두 줄로 접히거나 잘리지 않게
+ * 40dp 폭 고정 슬롯 + 한 줄 고정 + 9~15sp 자동 축소로 표시한다. 1~3위는 32dp 메달 원형 그대로.
+ */
+internal fun MainActivity.rankNumberSlot(rank: Int, tagName: String): View {
+    val p = palette()
+    val medal = when (rank) {
+        1 -> p.gold
+        2 -> p.silver
+        3 -> p.bronze
+        else -> 0
+    }
+    val tv = TextView(this).apply {
+        text = rank.toString()
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        maxLines = 1
+        setHorizontallyScrolling(false)
+        if (medal != 0) {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(0xFFFFFFFF.toInt())
+            typeface = boldTypeface()
+            background = circleDrawable(medal)
+        } else {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(p.textMuted)
+            typeface = boldTypeface()
+            // 한 줄 안에서 글자 크기를 9~15sp 로 자동 조절 — 글자 크기 설정이 커도 100 이 잘리지 않는다.
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this, 9, 15, 1, TypedValue.COMPLEX_UNIT_SP)
+        }
+        tag = tagName
+    }
+    val slot = FrameLayout(this).apply { tag = "${tagName}_slot" }
+    slot.addView(
+        tv,
+        FrameLayout.LayoutParams(
+            if (medal != 0) dp(32f) else MATCH,
+            if (medal != 0) dp(32f) else MATCH,
+            Gravity.CENTER,
+        ),
+    )
+    return slot
+}
+
 /** 순위 카드 한 줄. */
 internal fun MainActivity.rankCard(item: TitleItem, tagName: String, onClick: (() -> Unit)? = null): View {
     val p = palette()
@@ -399,30 +444,11 @@ internal fun MainActivity.rankCard(item: TitleItem, tagName: String, onClick: ((
         this.tag = tagName
         if (onClick != null) setOnClickListener { onClick() }
     }
-    // 순위 숫자 — 1~3위는 메달 색 원형 배지
-    val medal = when (item.rank) {
-        1 -> p.gold
-        2 -> p.silver
-        3 -> p.bronze
-        else -> 0
-    }
-    val rankView = TextView(this).apply {
-        text = item.rank.toString()
-        gravity = Gravity.CENTER
-        includeFontPadding = false
-        if (medal != 0) {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(0xFFFFFFFF.toInt())
-            typeface = boldTypeface()
-            background = circleDrawable(medal)
-        } else {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTextColor(p.textMuted)
-            typeface = boldTypeface()
-        }
-        tag = "rank_num_${item.rank}"
-    }
-    row.addView(rankView, LinearLayout.LayoutParams(dp(32f), dp(32f)).apply { gravity = Gravity.CENTER_VERTICAL })
+    // 순위 숫자 — 1~3위는 메달 색 원형 배지, 100 같은 세 자리도 한 줄로 들어가는 40dp 슬롯
+    row.addView(
+        rankNumberSlot(item.rank, "rank_num_${item.rank}"),
+        LinearLayout.LayoutParams(dp(40f), dp(32f)).apply { gravity = Gravity.CENTER_VERTICAL },
+    )
     row.addView(
         posterThumb(item, 52f, 74f, 10f),
         LinearLayout.LayoutParams(dp(52f), dp(74f)).apply { leftMargin = dp(8f) }

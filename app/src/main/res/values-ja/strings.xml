@@ -108,4 +108,8 @@
     <string name="toast_offline">保存済みデータを表示しています（オフライン）</string>
     <string name="toast_refresh_failed">最新データを取得できませんでした</string>
     <string name="toast_cant_open_browser">ブラウザを開けませんでした</string>
+    <string name="share_app">アプリを共有</string>
+    <string name="developer_apps">開発者の他のアプリを見る</string>
+    <string name="toast_share_failed">共有できるアプリが見つかりません</string>
+    <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
 </resources>

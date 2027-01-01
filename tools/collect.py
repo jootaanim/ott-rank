@@ -110,6 +110,9 @@ GENRE_BATCH_ALIASES = 40 # 한 GraphQL 요청에 묶는 장르 보강 alias 수 
 # 그래서 한 요청에 담는 edges(alias 수 × first) 합을 1,350 이하로 묶는다. (first 100 → alias 13개씩)
 GENRE_BATCH_EDGE_BUDGET = 1350
 PERIOD_TOP = 100         # 기간(1일·1주·1달·1년) 집계 상위 개수 (일별 스냅샷도 이 수만큼 누적)
+# v1.0.4 — 기간별 장르 목록(byGenre)을 일별 스냅샷에 함께 누적하는 국가(파일 크기를 생각해 KR 전체(OTT=all)만).
+PERIOD_GENRE_COUNTRIES = ("KR",)
+BG_PREFIX = "bg:"        # daily[국가] 안에서 장르별 누적 키 접두사 (예: bg:rly)
 HISTORY_POINTS_CAP = 31  # (이전 점수식 31-순위 참고값) 이제 period_points() 선형 배점을 쓴다
 HISTORY_MAX_POINTS = 30  # 정규화 기준(1위 점수) — 1위=30점 … PERIOD_TOP위=1점
 
@@ -682,6 +685,27 @@ def period_points(rank: int) -> float:
     return round(HISTORY_MAX_POINTS - (HISTORY_MAX_POINTS - 1) * (r - 1) / (PERIOD_TOP - 1), 2)
 
 
+def _accumulate_daily(kd: dict, items: list) -> None:
+    """한 목록의 작품 순위 점수(1위=30점 … PERIOD_TOP위=1점)를 daily 레코드(kd)에 누적한다."""
+    for it in items[:PERIOD_TOP]:
+        pts = period_points(it["rank"])
+        rec = kd.get(it["id"])
+        if rec is None:
+            rec = {
+                "id": it["id"], "t": it["title"], "y": it.get("year", 0), "ty": it.get("type", "S"),
+                "g": it.get("genres", []), "p": it.get("poster", ""), "pl": it.get("platforms", []),
+                "pts": 0, "n": 0, "best": 99,
+            }
+            kd[it["id"]] = rec
+        rec["pts"] = round(rec["pts"] + pts, 2)
+        rec["n"] += 1
+        rec["best"] = min(rec["best"], it["rank"])
+        if it.get("poster"):
+            rec["p"] = it["poster"]
+        if it.get("platforms"):
+            rec["pl"] = it["platforms"]
+
+
 def update_daily_snapshot(daily: dict, current: dict, kst_date: str) -> dict:
     """오늘의 일별 파일에 이번 실행의 순위 점수(1위=30점 … PERIOD_TOP위=1점)를 누적한다."""
     if daily.get("date") != kst_date:
@@ -690,25 +714,14 @@ def update_daily_snapshot(daily: dict, current: dict, kst_date: str) -> dict:
     for code, cdata in current.items():
         cd = daily.setdefault("countries", {}).setdefault(code, {})
         for key, items in cdata["lists"].items():
-            kd = cd.setdefault(key, {})
-            for it in items[:PERIOD_TOP]:
-                pts = period_points(it["rank"])
-                rec = kd.get(it["id"])
-                if rec is None:
-                    rec = {
-                        "id": it["id"], "t": it["title"], "y": it.get("year", 0), "ty": it.get("type", "S"),
-                        "g": it.get("genres", []), "p": it.get("poster", ""), "pl": it.get("platforms", []),
-                        "pts": 0, "n": 0, "best": 99,
-                    }
-                    kd[it["id"]] = rec
-                rec["pts"] = round(rec["pts"] + pts, 2)
-                rec["n"] += 1
-                rec["best"] = min(rec["best"], it["rank"])
-                if it.get("poster"):
-                    rec["p"] = it["poster"]
-                if it.get("platforms"):
-                    rec["pl"] = it["platforms"]
-        # 오늘 파일이 너무 커지지 않게 목록마다 상위 PERIOD_TOP개만 유지(전체·OTT별 동일)
+            _accumulate_daily(cd.setdefault(key, {}), items)
+        # v1.0.4 — KR 장르별 기간 누적: current[KR].byGenre["all"][장르] 상위 100개를 "bg:<장르>" 키로 누적한다.
+        if code in PERIOD_GENRE_COUNTRIES:
+            bg_all = (cdata.get("byGenre") or {}).get("all") or {}
+            for gid, items in bg_all.items():
+                if items:
+                    _accumulate_daily(cd.setdefault(BG_PREFIX + gid, {}), items)
+        # 오늘 파일이 너무 커지지 않게 목록마다 상위 PERIOD_TOP개만 유지(전체·OTT별·장르별 동일)
         for key in list(cd.keys()):
             kd = cd[key]
             cap = PERIOD_TOP
@@ -783,6 +796,16 @@ def build_periods(hist_dir: Path, today: dt.date, current: dict) -> tuple[dict, 
             per_country[code] = {}
             for key in cdata["lists"].keys():
                 per_country[code][key] = aggregate_period(files, code, key)
+            # v1.0.4 — KR 기간별 장르 목록(byGenre["all"][장르], 장르마다 최대 100개).
+            # daily 의 "bg:<장르>" 누적분을 합산한다. KR 이 아니면 없다.
+            if code in PERIOD_GENRE_COUNTRIES:
+                by_genre = {}
+                for g in GENRES:
+                    lst = aggregate_period(files, code, BG_PREFIX + g["id"])
+                    if lst:
+                        by_genre[g["id"]] = lst
+                if by_genre:
+                    per_country[code]["byGenre"] = {"all": by_genre}
         periods[pid] = per_country
         meta[pid] = {"days": days, "samples": len(files), "partial": len(files) < days}
     return periods, meta
@@ -920,7 +943,7 @@ def build_rankings(current: dict, periods: dict, period_meta: dict, netflix: dic
     updated_kst = updated_at.astimezone(KST)
     data = {
         "schema": 1,
-        "appVersion": "1.0.3",
+        "appVersion": "1.0.4",
         "updatedAt": updated_at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "updatedAtKst": updated_kst.strftime("%Y-%m-%d %H:%M"),
         "intervalMinutes": 30,

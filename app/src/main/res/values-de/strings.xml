@@ -108,4 +108,8 @@
     <string name="toast_offline">Gespeicherte Daten werden angezeigt (offline)</string>
     <string name="toast_refresh_failed">Neueste Daten konnten nicht geladen werden</string>
     <string name="toast_cant_open_browser">Browser konnte nicht geöffnet werden</string>
+    <string name="share_app">App teilen</string>
+    <string name="developer_apps">Weitere Apps des Entwicklers</string>
+    <string name="toast_share_failed">Keine App zum Teilen gefunden</string>
+    <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
 </resources>

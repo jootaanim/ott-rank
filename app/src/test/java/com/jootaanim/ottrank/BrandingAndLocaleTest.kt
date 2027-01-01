@@ -156,13 +156,16 @@ class BrandingAndLocaleTest {
                 R.string.search_placeholder, R.string.search_results_count, R.string.search_empty_title,
                 R.string.search_empty_body, R.string.search_clear, R.string.search_best_rank,
                 R.string.search_icon_desc,
+                R.string.share_app, R.string.developer_apps, R.string.toast_share_failed, R.string.share_app_message,
             )) {
                 assertTrue("non-blank $tag ${c.getString(id)}", c.getString(id).isNotBlank())
             }
-            assertEquals("v1.0.3", c.getString(R.string.app_version_label))
+            assertEquals("v1.0.4", c.getString(R.string.app_version_label))
             assertEquals("psdus", c.getString(R.string.operator_name))
             assertEquals("psdus0331@gmail.com", c.getString(R.string.contact_email))
             assertEquals("com.jootaanim.ottrank", c.getString(R.string.app_package))
+            assertEquals("https://play.google.com/store/apps/details?id=com.jootaanim.ottrank", c.getString(R.string.play_store_url))
+            assertEquals("https://jootaanim.github.io/", c.getString(R.string.developer_apps_url))
             assertEquals("https://jootaanim.github.io/ott-rank/privacy-policy.html", c.getString(R.string.privacy_policy_url))
             assertEquals("https://jootaanim.github.io/ott-rank/contact.html", c.getString(R.string.contact_page_url))
             assertEquals("https://jootaanim.github.io/ott-rank/data/rankings.json", c.getString(R.string.data_url))
@@ -182,7 +185,7 @@ class BrandingAndLocaleTest {
         val res = resDir()
         val untranslated = setOf(
             "privacy_policy_url", "contact_page_url", "data_url", "admob_banner_unit_id", "app_version_label",
-            "operator_name", "contact_email", "app_package",
+            "operator_name", "contact_email", "app_package", "play_store_url", "developer_apps_url",
         )
         val rawDefault = stringKeys(File(res, "values/strings.xml"))
         assertTrue("default keys >= 90 (${rawDefault.size})", rawDefault.size >= 90)
@@ -440,6 +443,33 @@ class BrandingAndLocaleTest {
         val gradle = File(root, "app/build.gradle.kts").readText(Charsets.UTF_8)
         assertTrue("AdMob 포함", gradle.contains("play-services-ads"))
         assertFalse("billing 의존성 없음", gradle.lowercase().contains("billing"))
+    }
+
+    @Test
+    fun rule14ShareAndDeveloperAppsStrings_translatedInAllTenLocales() {
+        for (tag in locales) {
+            val c = localized(tag)
+            val share = c.getString(R.string.share_app)
+            val dev = c.getString(R.string.developer_apps)
+            val fail = c.getString(R.string.toast_share_failed)
+            val msg = c.getString(
+                R.string.share_app_message, "Simple OTT Rank", "OTT popularity · updates every 30 min",
+                "https://play.google.com/store/apps/details?id=com.jootaanim.ottrank",
+            )
+            assertTrue("$tag share", share.isNotBlank())
+            assertTrue("$tag dev", dev.isNotBlank())
+            assertTrue("$tag fail", fail.isNotBlank())
+            assertTrue("$tag msg", msg.contains("Simple OTT Rank"))
+            assertTrue("$tag msg url", msg.contains("https://play.google.com/store/apps/details?id=com.jootaanim.ottrank"))
+            if (tag != "en") {
+                assertFalse("$tag share translated", share == "Share this app")
+                assertFalse("$tag dev translated", dev == "See more apps by the developer")
+                assertFalse("$tag fail translated", fail == "No app available to share this time")
+            }
+        }
+        val ko = localized("ko")
+        assertEquals("앱 공유하기", ko.getString(R.string.share_app))
+        assertEquals("개발자의 다른 앱 보기", ko.getString(R.string.developer_apps))
     }
 
     @Test

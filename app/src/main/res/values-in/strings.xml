@@ -108,4 +108,8 @@
     <string name="toast_offline">Menampilkan data tersimpan (offline)</string>
     <string name="toast_refresh_failed">Gagal memuat data terbaru</string>
     <string name="toast_cant_open_browser">Tidak dapat membuka peramban</string>
+    <string name="share_app">Bagikan aplikasi ini</string>
+    <string name="developer_apps">Lihat aplikasi lain dari pengembang</string>
+    <string name="toast_share_failed">Tidak ada aplikasi untuk dibagikan</string>
+    <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
 </resources>

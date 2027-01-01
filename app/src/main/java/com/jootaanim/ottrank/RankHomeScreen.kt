@@ -380,29 +380,11 @@ internal fun MainActivity.searchResultCard(item: TitleItem, index: Int, onClick:
         tag = "search_result_card_$index"
         if (onClick != null) setOnClickListener { onClick() }
     }
-    val medal = when (item.rank) {
-        1 -> p.gold
-        2 -> p.silver
-        3 -> p.bronze
-        else -> 0
-    }
-    val rankView = TextView(this).apply {
-        text = item.rank.toString()
-        gravity = Gravity.CENTER
-        includeFontPadding = false
-        if (medal != 0) {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(0xFFFFFFFF.toInt())
-            typeface = boldTypeface()
-            background = circleDrawable(medal)
-        } else {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTextColor(p.textMuted)
-            typeface = boldTypeface()
-        }
-        tag = "search_rank_num_$index"
-    }
-    row.addView(rankView, LinearLayout.LayoutParams(dp(32f), dp(32f)).apply { gravity = Gravity.CENTER_VERTICAL })
+    // 순위 숫자 — 1~3위 메달 색 원형, 세 자리(100)도 한 줄로 들어가는 40dp 슬롯(v1.0.4)
+    row.addView(
+        rankNumberSlot(item.rank, "search_rank_num_$index"),
+        LinearLayout.LayoutParams(dp(40f), dp(32f)).apply { gravity = Gravity.CENTER_VERTICAL },
+    )
     row.addView(
         posterThumb(item, 52f, 74f, 10f),
         LinearLayout.LayoutParams(dp(52f), dp(74f)).apply { leftMargin = dp(8f) }

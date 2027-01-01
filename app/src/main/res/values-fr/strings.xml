@@ -108,4 +108,8 @@
     <string name="toast_offline">Données enregistrées affichées (hors ligne)</string>
     <string name="toast_refresh_failed">Impossible de charger les données récentes</string>
     <string name="toast_cant_open_browser">Impossible d’ouvrir le navigateur</string>
+    <string name="share_app">Partager cette appli</string>
+    <string name="developer_apps">Voir les autres applis du développeur</string>
+    <string name="toast_share_failed">Aucune appli à partager trouvée</string>
+    <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
 </resources>

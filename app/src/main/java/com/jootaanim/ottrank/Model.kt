@@ -82,6 +82,11 @@ data class RankingData(
      * 예전 데이터(byGenre 없음)는 비어 있어 기존처럼 current 목록을 장르로 걸러 보여 준다.
      */
     val byGenre: Map<String, Map<String, Map<String, List<TitleItem>>>> = emptyMap(),
+    /**
+     * 기간별 장르 목록(v1.0.4) — period -> country -> platformKey("all"|ott id) -> genreId -> 목록(최대 100).
+     * 현재는 KR 전체(OTT="all")의 1일·1주·1달·1년만 채워진다. 없으면 기존 기간 목록을 장르로 걸러 보여 준다.
+     */
+    val periodByGenre: Map<String, Map<String, Map<String, Map<String, List<TitleItem>>>>> = emptyMap(),
 ) {
     val countryCodes: List<String> get() = countries.map { it.code }
 }
@@ -156,12 +161,14 @@ object RankingParser {
             }
         }
         val periods = LinkedHashMap<String, Map<String, Map<String, List<TitleItem>>>>()
+        val periodByGenre = LinkedHashMap<String, Map<String, Map<String, Map<String, List<TitleItem>>>>>()
         root.optJSONObject("periods")?.let { p ->
             val pkeys = p.keys()
             while (pkeys.hasNext()) {
                 val pid = pkeys.next()
                 val pobj = p.optJSONObject(pid) ?: continue
                 val byCountry = LinkedHashMap<String, Map<String, List<TitleItem>>>()
+                val genreByCountry = LinkedHashMap<String, Map<String, Map<String, List<TitleItem>>>>()
                 val ckeys = pobj.keys()
                 while (ckeys.hasNext()) {
                     val code = ckeys.next()
@@ -170,11 +177,31 @@ object RankingParser {
                     val lkeys = cobj.keys()
                     while (lkeys.hasNext()) {
                         val key = lkeys.next()
+                        if (key == "byGenre") {
+                            // 기간별 장르 목록(선택 필드) — platformKey -> genreId -> 목록
+                            val bg = cobj.optJSONObject(key) ?: continue
+                            val pg = LinkedHashMap<String, Map<String, List<TitleItem>>>()
+                            val pkeys2 = bg.keys()
+                            while (pkeys2.hasNext()) {
+                                val pkey = pkeys2.next()
+                                val pgo = bg.optJSONObject(pkey) ?: continue
+                                val gmap = LinkedHashMap<String, List<TitleItem>>()
+                                val gids = pgo.keys()
+                                while (gids.hasNext()) {
+                                    val gid = gids.next()
+                                    gmap[gid] = parseItems(pgo.optJSONArray(gid))
+                                }
+                                if (gmap.isNotEmpty()) pg[pkey] = gmap
+                            }
+                            if (pg.isNotEmpty()) genreByCountry[code] = pg
+                            continue
+                        }
                         lists[key] = parseItems(cobj.optJSONArray(key))
                     }
                     byCountry[code] = lists
                 }
                 periods[pid] = byCountry
+                if (genreByCountry.isNotEmpty()) periodByGenre[pid] = genreByCountry
             }
         }
         var netflix: NetflixData? = null
@@ -237,6 +264,7 @@ object RankingParser {
             periods = periods,
             netflix = netflix,
             byGenre = byGenre,
+            periodByGenre = periodByGenre,
         )
     }
 
@@ -410,6 +438,20 @@ object RankEngine {
             }
         }
         val meta = data.periodMeta[period]
+        // v1.0.4 — 기간 + 장르(예: 1일 · 예능·리얼리티) 는 기간별 장르 목록(최대 100)을 먼저 본다.
+        // (KR 전체에만 수집 · 다른 국가·OTT 는 기존 기간 목록을 장르로 걸러 폴백)
+        if (isDetailGenre(genre)) {
+            val boostedPeriod = data.periodByGenre[period]?.get(country)?.get(platform)?.get(genre)
+            if (!boostedPeriod.isNullOrEmpty()) {
+                return RankResult(
+                    items = boostedPeriod,
+                    sourceKind = TitleItem.SRC_JW,
+                    partial = meta?.partial ?: true,
+                    samples = meta?.samples ?: 0,
+                    days = meta?.days ?: 0,
+                )
+            }
+        }
         val base = data.periods[period]?.get(country)?.get(platform) ?: emptyList()
         return RankResult(
             items = filterByGenre(base, genre),

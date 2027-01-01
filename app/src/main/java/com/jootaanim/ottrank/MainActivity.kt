@@ -1,5 +1,6 @@
 package com.jootaanim.ottrank
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -394,6 +395,42 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal fun openPrivacyPolicy() = openUrl(getString(R.string.privacy_policy_url))
+
+    // ───────────────────────── 공유 · 개발자의 다른 앱 (규칙 14) ─────────────────────────
+
+    /** 앱 공유하기 — 시스템 공유 시트(ACTION_SEND · text/plain)로 앱 이름·소개·플레이스토어 링크를 공유한다. */
+    internal fun shareApp() {
+        val message = getString(
+            R.string.share_app_message,
+            getString(R.string.app_name),
+            getString(R.string.header_sub),
+            getString(R.string.play_store_url),
+        )
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, getString(R.string.app_name))
+            putExtra(Intent.EXTRA_TEXT, message)
+        }
+        try {
+            startActivity(Intent.createChooser(send, getString(R.string.share_app)))
+        } catch (_: ActivityNotFoundException) {
+            toast(getString(R.string.toast_share_failed))
+        } catch (_: Throwable) {
+            toast(getString(R.string.toast_share_failed))
+        }
+    }
+
+    /** 개발자의 다른 앱 보기 — ACTION_VIEW 로 통합 앱 목록 페이지를 연다. */
+    internal fun openDeveloperApps() {
+        val uri = Uri.parse(getString(R.string.developer_apps_url))
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+            toast(getString(R.string.toast_cant_open_browser))
+        } catch (_: Throwable) {
+            toast(getString(R.string.toast_cant_open_browser))
+        }
+    }
 
     internal fun openContactPage() = openUrl(getString(R.string.contact_page_url))
 

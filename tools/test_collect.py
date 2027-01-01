@@ -331,6 +331,96 @@ class HistoryTest(unittest.TestCase):
             self.assertEqual(periods["7d"]["KR"]["all"][0]["score"], 98)  # (30+29)/2/30*100
             self.assertEqual(periods["30d"]["KR"]["all"][0]["samples"], 3)
 
+    # ───────────────────────── v1.0.4 KR 기간별 장르(byGenre) ─────────────────────────
+
+    def _cur_with_genre(self, n: int = 100) -> dict:
+        """KR 전체 100개 + byGenre.all.rly 100개(장르 순위 1..100), US 도 byGenre 보유(누적 제외 확인용)."""
+        def items(prefix, genre):
+            return [{"id": f"{prefix}{i}", "title": f"{prefix}{i}", "year": 2020, "type": "S", "genres": [genre],
+                     "poster": "p", "desc": "", "rank": i, "platforms": ["nfx"], "delta": 0, "isNew": False}
+                    for i in range(1, n + 1)]
+        kr = {"platforms": ["nfx"], "lists": {"all": items("a", "drm"), "nfx": items("a", "drm")[:3]},
+              "byGenre": {"all": {"rly": items("r", "rly"), "drm": items("d", "drm")}, "nfx": {"rly": items("x", "rly")}}}
+        us = {"platforms": ["nfx"], "lists": {"all": items("u", "drm")},
+              "byGenre": {"all": {"rly": items("ur", "rly")}}}
+        return {"KR": kr, "US": us}
+
+    def test_v104_daily_snapshot_accumulates_kr_genre_lists_only(self):
+        cur = self._cur_with_genre(100)
+        daily = collect.update_daily_snapshot({}, cur, "2027-01-02")
+        kr = daily["countries"]["KR"]
+        # KR 전체(all) 장르 목록을 "bg:<장르>" 키로 누적한다(OTT별 장르 목록은 누적하지 않는다)
+        self.assertEqual(len(kr["bg:rly"]), 100)
+        self.assertEqual(len(kr["bg:drm"]), 100)
+        self.assertNotIn("bg:x", kr)
+        self.assertEqual(kr["bg:rly"]["r1"]["pts"], 30.0)
+        self.assertEqual(kr["bg:rly"]["r100"]["pts"], 1.0)
+        self.assertEqual(kr["bg:rly"]["r1"]["g"], ["rly"])
+        # 기존 전체·OTT별 목록은 그대로
+        self.assertEqual(len(kr["all"]), 100)
+        self.assertEqual(len(kr["nfx"]), 3)
+        # KR 이 아닌 국가는 장르 누적을 만들지 않는다(파일 크기 절약)
+        self.assertFalse(any(k.startswith("bg:") for k in daily["countries"]["US"].keys()))
+        # 두 번 누적하면 점수·횟수가 합산된다
+        daily2 = collect.update_daily_snapshot(daily, cur, "2027-01-02")
+        self.assertEqual(daily2["countries"]["KR"]["bg:rly"]["r1"]["pts"], 60.0)
+        self.assertEqual(daily2["countries"]["KR"]["bg:rly"]["r1"]["n"], 2)
+
+    def test_v104_build_periods_has_kr_period_bygenre_with_100(self):
+        with tempfile.TemporaryDirectory() as td:
+            hist = Path(td)
+            (hist / "daily").mkdir()
+            today = dt.date(2027, 1, 10)
+            cur = self._cur_with_genre(100)
+            # 이틀치 일별 스냅샷(2일 전 = 어제 순위가 조금 다른 상태)
+            daily = collect.update_daily_snapshot({}, cur, "2027-01-09")
+            (hist / "daily" / "2027-01-09.json").write_text(json.dumps(daily, ensure_ascii=False))
+            # 오늘은 rly 2위·1위가 뒤바뀐 목록으로 누적
+            cur2 = self._cur_with_genre(100)
+            rly = cur2["KR"]["byGenre"]["all"]["rly"]
+            rly[0], rly[1] = dict(rly[1], rank=1), dict(rly[0], rank=2)
+            for i, it in enumerate(rly[2:], start=3):
+                it["rank"] = i
+            daily_today = collect.update_daily_snapshot({}, cur2, "2027-01-10")
+            (hist / "daily" / "2027-01-10.json").write_text(json.dumps(daily_today, ensure_ascii=False))
+            periods, meta = collect.build_periods(hist, today, cur)
+            self.assertEqual(meta["1d"]["samples"], 1)
+            for pid in ("1d", "7d", "30d", "365d"):
+                bg = periods[pid]["KR"]["byGenre"]["all"]
+                self.assertEqual(len(bg["rly"]), 100, pid)
+                self.assertEqual(len(bg["drm"]), 100, pid)
+                self.assertEqual([x["rank"] for x in bg["rly"]], list(range(1, 101)))
+                self.assertTrue(all("rly" in x["genres"] for x in bg["rly"]))
+                self.assertTrue(all(x["score"] in range(1, 101) for x in bg["rly"]))
+                self.assertIn("samples", bg["rly"][0])
+            # 1일은 오늘 파일만 사용 — rly 1위는 r2(오늘 1위)
+            self.assertEqual(periods["1d"]["KR"]["byGenre"]["all"]["rly"][0]["id"], "r2")
+            # 7일은 이틀치 평균
+            self.assertEqual(periods["7d"]["KR"]["byGenre"]["all"]["rly"][0]["samples"], 2)
+            # 기존 KR · US 기간 목록은 byGenre 와 별개로 그대로
+            self.assertEqual(len(periods["1d"]["KR"]["all"]), 100)
+            self.assertEqual(periods["1d"]["KR"]["nfx"][0]["rank"], 1)
+            # KR 이 아닌 국가에는 byGenre 키가 없다
+            self.assertNotIn("byGenre", periods["1d"]["US"])
+            self.assertNotIn("byGenre", periods["7d"]["US"])
+
+    def test_v104_old_daily_files_without_genre_keys_still_build(self):
+        # 기존(v1.0.3) daily 파일에는 bg:* 키가 없다 → 그 날짜는 장르 누적 0으로 건너뛰고 오늘 것만 집계
+        with tempfile.TemporaryDirectory() as td:
+            hist = Path(td)
+            (hist / "daily").mkdir()
+            today = dt.date(2027, 1, 10)
+            old = {"KR": {"all": {"1": {"t": "A", "y": 2020, "ty": "S", "g": ["rly"], "p": "p",
+                                        "pl": ["nfx"], "pts": 30, "n": 1}}}}
+            (hist / "daily" / "2027-01-09.json").write_text(json.dumps({"date": "2027-01-09", "runs": 1, "countries": old}))
+            cur = self._cur_with_genre(100)
+            daily_today = collect.update_daily_snapshot({}, cur, "2027-01-10")
+            (hist / "daily" / "2027-01-10.json").write_text(json.dumps(daily_today, ensure_ascii=False))
+            periods, _ = collect.build_periods(hist, today, cur)
+            self.assertEqual(len(periods["7d"]["KR"]["byGenre"]["all"]["rly"]), 100)
+            # 첫 번째 표본은 오늘 것 1개
+            self.assertEqual(periods["7d"]["KR"]["byGenre"]["all"]["rly"][0]["samples"], 1)
+
 
 class NetflixTest(unittest.TestCase):
     GLOBAL = (

@@ -108,4 +108,8 @@
     <string name="toast_offline">Mostrando dados salvos (offline)</string>
     <string name="toast_refresh_failed">Não foi possível carregar os dados mais recentes</string>
     <string name="toast_cant_open_browser">Não foi possível abrir o navegador</string>
+    <string name="share_app">Compartilhar este app</string>
+    <string name="developer_apps">Ver outros apps do desenvolvedor</string>
+    <string name="toast_share_failed">Nenhum app disponível para compartilhar</string>
+    <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
 </resources>
