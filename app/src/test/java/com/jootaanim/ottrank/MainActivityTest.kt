@@ -786,7 +786,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun tvingVarietyFilter_showsAtLeast50FromGenreBoost() {
+    fun tvingVarietyFilter_showsAtLeast100FromGenreBoost() {
         val act = launchMain()
         clickTag(decor(act), "filter_platform")
         clickTag(decor(act), "opt_platform_tvk")
@@ -796,10 +796,10 @@ class MainActivityTest {
         assertEquals("rly", act.genre)
         assumeTrue("v1.0.3 장르 보강 시드 필요", act.data.byGenre.isNotEmpty())
         val expected = RankEngine.listFor(act.data, "KR", "tvk", "rly", "now").items
-        assertTrue("tvk+rly ${expected.size}건", expected.size >= 50)
+        assertTrue("tvk+rly ${expected.size}건", expected.size >= 100)
         assertTrue(expected.all { it.genres.contains("rly") })
         assertEquals("TOP ${expected.size}", textOf(findTag(decor(act), "list_heading")))
-        // 30개씩 펼쳐 보여 준다 — '더 보기'로 50개 전부를 확인한다
+        // 30개씩 펼쳐 보여 준다 — '더 보기'로 100개 전부를 확인한다
         var shown = minOf(30, expected.size)
         assertEquals(shown, findAllTags(decor(act), "rank_card_").size)
         while (findTag(decor(act), "load_more") != null) {
@@ -816,7 +816,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun genreTrendTab_showsEveryGenreWith50OrMoreAndVarietyName() {
+    fun genreTrendTab_showsEveryGenreWith100OrMoreAndVarietyName() {
         val act = launchMain()
         assumeTrue("v1.0.3 장르 보강 시드 필요", act.data.byGenre.isNotEmpty())
         clickTag(decor(act), "tab_genre")
@@ -832,10 +832,10 @@ class MainActivityTest {
         collectTexts(rlyCard, rlyTexts)
         assertTrue("rly 카드: $rlyTexts", rlyTexts.contains("예능·리얼리티"))
         val rlyItems = RankEngine.genreItems(act.data, "KR", "tvk", "rly")
-        assertTrue("tvk rly ${rlyItems.size}", rlyItems.size >= 50)
+        assertTrue("tvk rly ${rlyItems.size}", rlyItems.size >= 100)
         for (g in act.data.genres) {
             val n = RankEngine.genreItems(act.data, "KR", "tvk", g.id).size
-            assertTrue("tvk ${g.id} $n", n >= 50)
+            assertTrue("tvk ${g.id} $n", n >= 100)
         }
     }
 

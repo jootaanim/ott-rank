@@ -77,8 +77,8 @@ data class RankingData(
     val periods: Map<String, Map<String, Map<String, List<TitleItem>>>>,
     val netflix: NetflixData?,
     /**
-     * 장르 필터 보강(v1.0.3) — country -> platformKey("all"|ott id) -> genreId -> 장르 전용 순위(상위 50).
-     * 목록에 50개가 안 되는 장르만 JustWatch 장르 필터로 따로 모은 것이다(기존 Top 100 목록은 그대로).
+     * 장르 필터 보강(v1.0.3) — country -> platformKey("all"|ott id) -> genreId -> 장르 전용 순위(상위 100).
+     * 목록에 100개가 안 되는 장르만 JustWatch 장르 필터로 따로 모은 것이다(기존 Top 100 목록은 그대로).
      * 예전 데이터(byGenre 없음)는 비어 있어 기존처럼 current 목록을 장르로 걸러 보여 준다.
      */
     val byGenre: Map<String, Map<String, Map<String, List<TitleItem>>>> = emptyMap(),
@@ -391,7 +391,7 @@ object RankEngine {
 
     fun listFor(data: RankingData, country: String, platform: String, genre: String, period: String): RankResult {
         if (period == P_NOW) {
-            // 장르 필터 보강 목록(byGenre)이 있으면 그 장르 전용 순위(최대 50)를 보여 준다.
+            // 장르 필터 보강 목록(byGenre)이 있으면 그 장르 전용 순위(최대 100)를 보여 준다.
             if (isDetailGenre(genre)) {
                 val boosted = data.byGenre[country]?.get(platform)?.get(genre)
                 if (!boosted.isNullOrEmpty()) {

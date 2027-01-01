@@ -320,7 +320,7 @@ class ScreenshotRenderTest {
         assertTrue("제목이 상태바(36dp) 아래: ${absTop(act, "app_title")}", absTop(act, "app_title") >= 36 * 3)
         save(captureBitmap(act, simulateBars = true), "03_home_with_search_sim.png")
 
-        // 01 — 한국 + TVING + 예능·리얼리티 필터 → 50건(TOP 50), 첫 30개와 더 보기 버튼
+        // 01 — 한국 + TVING + 예능·리얼리티 필터 → 100건(TOP 100), 첫 30개와 더 보기 버튼
         clickTag(act.window.decorView, "filter_platform")
         clickTag(act.window.decorView, "opt_platform_tvk")
         clickTag(act.window.decorView, "filter_genre")
@@ -328,18 +328,18 @@ class ScreenshotRenderTest {
         assertEquals("tvk", act.platform)
         assertEquals("rly", act.genre)
         val expected = RankEngine.listFor(act.data, "KR", "tvk", "rly", "now").items
-        assertTrue("tvk+rly ${expected.size}건", expected.size >= 50)
+        assertTrue("tvk+rly ${expected.size}건", expected.size >= 100)
         assertEquals("TOP ${expected.size}", textOfTag(act, "list_heading"))
         assertEquals(minOf(30, expected.size), findAllTags(act.window.decorView, "rank_card_").size)
         if (expected.size > 30) assertNotNull("더 보기 버튼", findTag(act.window.decorView, "load_more"))
         save(captureBitmap(act, simulateBars = true), "01_tving_variety_sim.png")
 
-        // 02 — 장르 트렌드 탭(TVING) — 장르별 작품 수 막대·카드(12개 장르 모두 50개 이상)
+        // 02 — 장르 트렌드 탭(TVING) — 장르별 작품 수 막대·카드(12개 장르 모두 100개 이상)
         clickTag(act.window.decorView, "tab_genre")
         assertNotNull(findTag(act.window.decorView, "genre_bar_rly"))
         assertNotNull(findTag(act.window.decorView, "genre_card_rly"))
         save(captureBitmap(act, simulateBars = true), "02_genre_tab_top_sim.png")
-        // 예능·리얼리티 카드(50개 · Top 3)가 보이도록 스크롤한 장르 트렌드 탭
+        // 예능·리얼리티 카드(100개 · Top 3)가 보이도록 스크롤한 장르 트렌드 탭
         scrollToTag(act, "genre_card_rly")
         save(captureBitmap(act, simulateBars = true), "02_genre_tab_sim.png")
     }
