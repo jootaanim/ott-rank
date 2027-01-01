@@ -420,12 +420,18 @@ class ModelTest {
 
     @Test
     fun searchTitles_scopedToSelectedCountry_andCountryDataOnly() {
-        // 'FROM'은 미국 1위지만 한국 데이터에는 없다
-        assertTrue(RankEngine.searchTitles(data, "KR", "FROM").isEmpty())
-        val us = RankEngine.searchTitles(data, "US", "from")
+        // 선택한 국가 데이터에서만 찾는다 — 미국에는 있지만 한국 데이터에는 없는 작품을 골라 확인한다(TOP 100 수집으로 후보가 바뀔 수 있어 동적으로 고른다).
+        val krNorm = data.current["KR"]!!.values.flatten().map { RankEngine.normalizeSearch(it.title) }
+        val usOnly = data.current["US"]!!["all"]!!.firstOrNull { it.title.length >= 5 && krNorm.none { k -> k.contains(RankEngine.normalizeSearch(it.title)) } }
+        assertNotNull("US-only title", usOnly)
+        val title = usOnly!!.title
+        assertTrue("KR 에는 없어야 한다: $title", RankEngine.searchTitles(data, "KR", title).isEmpty())
+        val us = RankEngine.searchTitles(data, "US", title)
         assertTrue(us.isNotEmpty())
-        assertEquals("FROM", us.first().title)
-        assertEquals(1, us.first().rank)
+        assertTrue(us.any { it.title == title })
+        // 미국 1위 FROM 도 미국에서는 1위로 찾힌다
+        val from = RankEngine.searchTitles(data, "US", "FROM")
+        assertTrue(from.any { it.title == "FROM" && it.rank == 1 })
     }
 
     @Test

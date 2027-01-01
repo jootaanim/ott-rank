@@ -511,10 +511,15 @@ object RankEngine {
      *  - 그 최고 순위가 속한 출처(JustWatch / Netflix 공식)
      * 를 가진 항목 하나로 돌려준다. 결과는 최고 순위 오름차순 · 제목 순으로 정렬한다.
      */
-    fun searchTitles(data: RankingData, country: String, query: String): List<TitleItem> {
-        val q = normalizeSearch(query)
-        if (q.isEmpty()) return emptyList()
+    // 검색 캐시 — 같은 데이터 객체·국가에 대해서는 병합·정규화를 한 번만 계산한다.
+    // (TOP 100 수집으로 국가별 목록이 커져 입력할 때마다 전체 목록을 다시 훑지 않도록)
+    private var searchIndexData: RankingData? = null
+    private var searchIndexCountry: String = ""
+    private var searchIndex: List<Pair<String, TitleItem>> = emptyList()
 
+    @Synchronized
+    private fun searchIndexFor(data: RankingData, country: String): List<Pair<String, TitleItem>> {
+        if (searchIndexData === data && searchIndexCountry == country && searchIndex.isNotEmpty()) return searchIndex
         val groups = LinkedHashMap<String, MutableList<TitleItem>>()
         fun addAll(list: List<TitleItem>) {
             for (it in list) {
@@ -522,7 +527,7 @@ object RankEngine {
                 groups.getOrPut(key) { ArrayList() }.add(it)
             }
         }
-        // JustWatch 현재 — 전체 OTT 목록 + OTT별 목록
+        // JustWatch 현재 — 전체 OTT 목록 + OTT별 목록 (Top 100)
         data.current[country]?.values?.forEach { addAll(it) }
         // JustWatch 기간 누적(1일·1주·1달·1년) — 전체 OTT + OTT별
         for (p in PERIODS) {
@@ -534,12 +539,10 @@ object RankEngine {
             for (k in listOf("week", "month", "year")) addAll(byKey[k] ?: emptyList())
         }
 
-        val out = ArrayList<TitleItem>()
+        val out = ArrayList<Pair<String, TitleItem>>(groups.size)
         for (occurrences in groups.values) {
             if (occurrences.isEmpty()) continue
             val first = occurrences.first()
-            if (!normalizeSearch(first.title).contains(q)) continue
-
             // 최고 순위(숫자가 가장 작은 항목). 동률이면 JustWatch 를 우선한다.
             val best = occurrences.minWithOrNull(
                 compareBy<TitleItem> { it.rank }.thenBy { if (it.source == TitleItem.SRC_NF) 1 else 0 }
@@ -572,7 +575,29 @@ object RankEngine {
                 views = occurrences.maxOfOrNull { it.views } ?: rich.views,
                 hours = occurrences.maxOfOrNull { it.hours } ?: rich.hours,
             )
-            out.add(merged)
+            out.add(normalizeSearch(merged.title) to merged)
+        }
+        searchIndexData = data
+        searchIndexCountry = country
+        searchIndex = out
+        return out
+    }
+
+    /**
+     * 선택한 국가의 전체 데이터(JustWatch 현재·기간 누적 전체 OTT + Netflix 공식 Top 10)에서
+     * 제목 부분 일치 검색. 같은 작품(id)이 여러 OTT·기간·Top 10 차트에 중복 등장하면 하나로 병합해
+     *  - 모든 OTT 배지(플랫폼 합집합, 데이터 순서)
+     *  - 가장 높은(숫자가 작은) 순위
+     *  - 그 최고 순위가 속한 출처(JustWatch / Netflix 공식)
+     * 를 가진 항목 하나로 돌려준다. 결과는 최고 순위 오름차순 · 제목 순으로 정렬한다.
+     */
+    fun searchTitles(data: RankingData, country: String, query: String): List<TitleItem> {
+        val q = normalizeSearch(query)
+        if (q.isEmpty()) return emptyList()
+        val index = searchIndexFor(data, country)
+        val out = ArrayList<TitleItem>()
+        for ((normTitle, item) in index) {
+            if (normTitle.contains(q)) out.add(item)
         }
         out.sortWith(
             compareBy<TitleItem> { it.rank }
