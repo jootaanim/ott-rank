@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>초간단OTT시청률 — OTT별·국가별·장르별 인기 순위 30분 갱신</title>
+<meta name="description" content="초간단OTT시청률: 넷플릭스·디즈니+·티빙·웨이브·쿠팡플레이·왓챠·Prime Video·Apple TV+·HBO Max의 국가별(10개국)·장르별 인기 순위를 30분마다 갱신. 현재·1일·1주·1달·1년 기준, OTT 비교, 장르 트렌드, Netflix 공식 Top 10 주간 조회수·시청시간. 무료·회원가입 없음.">
+<style>
+  :root { --ground:#F4F6FA; --card:#FFFFFF; --text:#0B1220; --sub:#44505F; --muted:#7D8896; --blue:#1F6FEB; --blue-deep:#1558C0; --blue-soft:#E7F0FF; --mint:#0E9F6E; --mint-soft:#D9F7EA; --amber:#B45309; --amber-soft:#FFF0D6; --line:#E3E8EE; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--ground); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; line-height:1.65; word-break:keep-all; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 28px 20px 64px; }
+  header { display:flex; align-items:center; justify-content:space-between; padding: 4px 4px 24px; gap:12px; flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; }
+  .brand img { width:38px; height:38px; border-radius:12px; }
+  header nav a { color:var(--sub); text-decoration:none; font-size:14px; font-weight:600; margin-left:14px; }
+  .hero { background:var(--card); border-radius:28px; padding:40px 32px; text-align:center; box-shadow:0 2px 12px rgba(11,18,32,.05); }
+  .hero img.app { width:112px; height:112px; border-radius:28px; box-shadow:0 8px 24px rgba(31,111,235,.25); }
+  .hero h1 { font-size:38px; margin:18px 0 8px; letter-spacing:-.03em; }
+  .hero p { color:var(--sub); font-size:17px; margin:0 auto; max-width:620px; }
+  .badges { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:20px; }
+  .badge { background:var(--ground); color:#3D4A5C; border-radius:999px; padding:8px 14px; font-size:13px; font-weight:700; }
+  .badge.blue { background:var(--blue-soft); color:var(--blue-deep); }
+  .badge.mint { background:var(--mint-soft); color:#0B7A55; }
+  .badge.amber { background:var(--amber-soft); color:var(--amber); }
+  h2 { font-size:22px; letter-spacing:-.02em; margin:36px 4px 14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
+  .card { background:var(--card); border-radius:22px; padding:22px; box-shadow:0 2px 10px rgba(11,18,32,.04); }
+  .card .emoji { font-size:24px; }
+  .card h3 { font-size:17px; margin:10px 0 6px; letter-spacing:-.01em; }
+  .card p { margin:0; color:var(--sub); font-size:14px; }
+  .notice { background:var(--card); border-radius:22px; padding:22px; margin-top:12px; font-size:14px; color:var(--sub); }
+  .notice strong { color:var(--text); }
+  .links { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+  .links a { display:inline-block; background:var(--blue); color:#fff; text-decoration:none; font-weight:700; font-size:14px; padding:12px 18px; border-radius:14px; }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:36px; }
+  footer a { color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><img src="icon-512.png" alt="초간단OTT시청률 아이콘"> 초간단OTT시청률</div>
+    <nav>
+      <a href="contact.html">문의하기</a>
+      <a href="privacy-policy.html">개인정보처리방침</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <img class="app" src="icon-512.png" alt="초간단OTT시청률 앱 아이콘">
+    <h1>초간단OTT시청률</h1>
+    <p>넷플릭스, 디즈니+, 티빙, 웨이브, 쿠팡플레이, 왓챠, Prime Video, Apple TV+, HBO Max에서 지금 무엇이 인기인지 — 국가별·OTT별·장르별로 30분마다 새로 보여 드립니다. 현재 · 1일 · 1주 · 1달 · 1년 기준으로 볼 수 있어요.</p>
+    <div class="badges">
+      <span class="badge blue">30분마다 갱신</span>
+      <span class="badge">현재 · 1일 · 1주 · 1달 · 1년</span>
+      <span class="badge">국가 10개국</span>
+      <span class="badge">OTT 9곳</span>
+      <span class="badge">장르 12종</span>
+      <span class="badge amber">Netflix 공식 Top 10</span>
+      <span class="badge mint">무료 · 회원가입 없음</span>
+    </div>
+    <div class="links" style="justify-content:center">
+      <a href="privacy-policy.html">개인정보처리방침 보기</a>
+      <a href="contact.html" style="background:#E7F0FF;color:#1558C0">문의하기</a>
+    </div>
+  </section>
+
+  <h2>주요 기능</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="emoji">🏆</div>
+      <h3>실시간 순위</h3>
+      <p>국가·OTT·장르를 고르면 그 조합의 인기 순위를 1위부터 카드로 보여 줍니다. 순위 변동(▲/▼/NEW)과 트렌드 지수, 제공 OTT 배지, 영화·시리즈 구분을 함께 표시합니다.</p>
+    </div>
+    <div class="card">
+      <div class="emoji">🗓️</div>
+      <h3>현재 · 1일 · 1주 · 1달 · 1년</h3>
+      <p>‘현재’는 실시간 인기 순위, 1일·1주·1달·1년은 그 기간 동안의 순위를 누적해 계산한 트렌드 지수입니다. 누적이 쌓이는 동안에는 수집 일차를 함께 알려 드립니다.</p>
+    </div>
+    <div class="card">
+      <div class="emoji">🌍</div>
+      <h3>국가별 · OTT별 · 장르별</h3>
+      <p>한국·미국·일본·영국·독일·프랑스·브라질·대만·인도네시아·캐나다 10개국의 순위를 OTT(넷플릭스·디즈니+·티빙·웨이브·쿠팡플레이·왓챠·Prime Video·Apple TV+·HBO Max)와 장르(드라마·액션·코미디·미스터리·로맨스·SF·애니메이션·다큐·범죄·판타지·리얼리티·역사)로 걸러 볼 수 있습니다.</p>
+    </div>
+    <div class="card">
+      <div class="emoji">⚖️</div>
+      <h3>OTT 비교</h3>
+      <p>OTT별 1~3위를 한 카드에 모아 보여 주고, 국가별 1위를 나란히 비교합니다. 카드를 누르면 그 국가·작품으로 바로 이동합니다.</p>
+    </div>
+    <div class="card">
+      <div class="emoji">📊</div>
+      <h3>장르 트렌드</h3>
+      <p>선택한 국가·OTT·기간의 상위 작품에서 장르 비중을 막대 그래프로 보여 주고, 장르별 인기 Top 3를 정리합니다.</p>
+    </div>
+    <div class="card">
+      <div class="emoji">🎬</div>
+      <h3>Netflix 공식 Top 10</h3>
+      <p>OTT를 Netflix로 고르면 1주·1달·1년 탭에서 Netflix 공식 Tudum Top 10(주간 조회수·시청시간, 4주·52주 누적)을 국가별로 보여 줍니다.</p>
+    </div>
+  </div>
+
+  <h2>데이터에 대해</h2>
+  <div class="notice">
+    <p><strong>시청률 퍼센트가 아니라 인기 순위입니다.</strong> OTT 플랫폼들은 30분마다 갱신되는 공식 시청률(%)을 외부에 공개하지 않습니다. 그래서 이 앱은 가짜 퍼센트를 만들지 않고, <strong>JustWatch 공개 인기 순위</strong>와 <strong>Netflix 공식 Tudum Top 10</strong>(주간 조회수·시청시간·국가별 Top 10)을 30분마다 모아 보여 드립니다.</p>
+    <p style="margin-top:8px">데이터는 <a href="data/rankings.json">data/rankings.json</a> 으로도 볼 수 있습니다.</p>
+    <p style="margin-top:8px">화면 아래에는 Google AdMob 배너 광고가 표시됩니다. 광고 게재를 위해 인터넷 권한과 광고 ID를 사용합니다.</p>
+    <p style="margin-top:8px">문의: 운영자 <strong>psdus</strong> · <a href="mailto:psdus0331@gmail.com">psdus0331@gmail.com</a></p>
+  </div>
+
+  <footer>© 2027 초간단OTT시청률 · <a href="contact.html">문의하기</a> · <a href="privacy-policy.html">개인정보처리방침</a></footer>
+</div>
+</body>
+</html>

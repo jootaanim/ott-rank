@@ -1,0 +1,216 @@
+package com.jootaanim.ottrank
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** rankings.json 파싱 · 기간/국가/OTT/장르 필터 로직 · Netflix 공식 Top 10 규칙 검증. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "ko-w360dp-h640dp-xxhdpi")
+class ModelTest {
+
+    private lateinit var data: RankingData
+
+    @Before
+    fun setUp() {
+        data = seedData()
+    }
+
+    @Test
+    fun parseSeed_hasTenCountriesPlatformsGenresAndLiveLists() {
+        assertEquals(10, data.countries.size)
+        assertEquals(listOf("KR", "US", "JP", "GB", "DE", "FR", "BR", "TW", "ID", "CA"), data.countryCodes)
+        assertTrue("platforms ${data.platforms.size}", data.platforms.size >= 10)
+        assertEquals("all", data.platforms.first().id)
+        assertEquals(12, data.genres.size)
+        assertTrue(data.updatedAt.isNotBlank())
+        assertTrue(data.updatedAtKst.isNotBlank())
+        assertEquals(30, data.intervalMinutes)
+        assertTrue(data.collectDay >= 1)
+        assertEquals(setOf("KR", "US", "JP", "GB", "DE", "FR", "BR", "TW", "ID", "CA"), data.current.keys)
+        val kr = data.current["KR"]!!
+        assertTrue(kr.containsKey("all"))
+        assertTrue(kr.containsKey("nfx"))
+        assertTrue(kr.containsKey("tvk"))
+        assertTrue(kr.containsKey("wav"))
+        assertTrue(kr["all"]!!.size >= 30)
+        // 순위는 1부터 오름차순
+        val ranks = kr["all"]!!.map { it.rank }
+        assertEquals(ranks.sorted(), ranks)
+        assertEquals(1, ranks.first())
+        // 장르 ID 는 모두 알려진 코드
+        for (item in kr["all"]!!) {
+            for (g in item.genres) assertTrue("unknown genre $g", data.genres.any { it.id == g })
+        }
+    }
+
+    @Test
+    fun listForNow_returnsJustWatchRankListAndFiltersByGenreAndType() {
+        val all = RankEngine.listFor(data, "KR", "all", "all", "now")
+        assertEquals(TitleItem.SRC_JW, all.sourceKind)
+        assertFalse(all.partial)
+        assertEquals(data.current["KR"]!!["all"]!!.size, all.items.size)
+
+        val drama = RankEngine.listFor(data, "KR", "all", "drm", "now")
+        assertTrue(drama.items.isNotEmpty())
+        assertTrue(drama.items.all { it.genres.contains("drm") })
+
+        val movies = RankEngine.listFor(data, "KR", "all", "movie", "now")
+        assertTrue(movies.items.isNotEmpty())
+        assertTrue(movies.items.all { it.isMovie })
+
+        val series = RankEngine.listFor(data, "KR", "all", "series", "now")
+        assertTrue(series.items.isNotEmpty())
+        assertTrue(series.items.all { !it.isMovie })
+    }
+
+    @Test
+    fun platformSpecificLists_existOnlyWhereTheOttIsAvailable() {
+        val krPlatforms = RankEngine.availablePlatforms(data, "KR").map { it.id }
+        assertEquals("all", krPlatforms.first())
+        assertTrue(krPlatforms.containsAll(listOf("nfx", "dnp", "tvk", "wav", "prv", "atp")))
+
+        val krNfx = RankEngine.listFor(data, "KR", "nfx", "all", "now")
+        assertTrue(krNfx.items.isNotEmpty())
+        assertTrue(krNfx.items.all { it.platforms.contains("nfx") })
+
+        // TVING 은 한국에만 있다 → 미국에서 고르면 빈 목록
+        val usTvk = RankEngine.listFor(data, "US", "tvk", "all", "now")
+        assertTrue(usTvk.items.isEmpty())
+        // HBO Max 는 미국에 있고 한국에는 없다
+        val usMax = RankEngine.listFor(data, "US", "mxx", "all", "now")
+        assertTrue(usMax.items.isNotEmpty())
+        assertTrue(data.current["KR"]!!["mxx"] == null)
+    }
+
+    @Test
+    fun snapshotPeriods_reportPartialWhileAccumulating() {
+        // 수집 첫날: 1일은 표본 1개로 완료, 7일·30일·365일은 누적 중
+        val oneDay = RankEngine.listFor(data, "KR", "all", "all", "1d")
+        assertEquals(TitleItem.SRC_JW, oneDay.sourceKind)
+        assertEquals(data.periodMeta["1d"]!!.partial, oneDay.partial)
+        assertTrue(oneDay.items.isNotEmpty())
+        assertTrue(oneDay.items.first().score in 1..100)
+
+        val week = RankEngine.listFor(data, "KR", "tvk", "all", "7d")
+        assertEquals(TitleItem.SRC_JW, week.sourceKind)
+        assertTrue("7d 누적 중 표시", week.partial)
+        assertEquals(7, week.days)
+        assertTrue(week.samples >= 1)
+
+        val month = RankEngine.listFor(data, "KR", "tvk", "all", "30d")
+        assertTrue(month.partial)
+        assertEquals(30, month.days)
+
+        val year = RankEngine.listFor(data, "KR", "tvk", "all", "365d")
+        assertTrue(year.partial)
+        assertEquals(365, year.days)
+    }
+
+    @Test
+    fun netflixOfficialTop10_isUsedForNetflixAllGenreWeekMonthYear() {
+        val nf = data.netflix
+        assertNotNull(nf)
+        assertTrue(nf!!.latestWeek.isNotBlank())
+        val week = RankEngine.listFor(data, "KR", "nfx", "all", "7d")
+        assertEquals(TitleItem.SRC_NF, week.sourceKind)
+        assertFalse(week.partial)
+        assertTrue(week.items.isNotEmpty())
+        assertTrue(week.items.all { it.isNetflixOfficial })
+        assertEquals(data.netflix!!.countries["KR"]!!["week"]!!.size, week.items.size)
+
+        val month = RankEngine.listFor(data, "KR", "nfx", "all", "30d")
+        assertEquals(TitleItem.SRC_NF, month.sourceKind)
+        assertTrue(month.items.isNotEmpty())
+        assertTrue(month.items.first().weeks > 0)
+
+        val year = RankEngine.listFor(data, "KR", "nfx", "all", "365d")
+        assertEquals(TitleItem.SRC_NF, year.sourceKind)
+        assertTrue(year.items.isNotEmpty())
+        // 52주 누적이라 주간보다 점수가 크다
+        assertTrue(year.items.first().score >= week.items.first().score)
+
+        // Netflix 라도 장르를 고르면 장르 정보가 있는 JustWatch 누적 목록 사용
+        val nfDrama = RankEngine.listFor(data, "KR", "nfx", "drm", "7d")
+        assertEquals(TitleItem.SRC_JW, nfDrama.sourceKind)
+        assertTrue(nfDrama.partial)
+        // '현재' 는 JustWatch 실시간
+        val nfNow = RankEngine.listFor(data, "KR", "nfx", "all", "now")
+        assertEquals(TitleItem.SRC_JW, nfNow.sourceKind)
+        // 다른 OTT 는 공식 데이터 없음 → 누적 목록
+        val tving = RankEngine.listFor(data, "KR", "tvk", "all", "7d")
+        assertEquals(TitleItem.SRC_JW, tving.sourceKind)
+    }
+
+    @Test
+    fun deltaLabels_coverUpDownNewSameAndOfficial() {
+        val base = data.current["KR"]!!["all"]!!.first()
+        assertEquals("▲2", RankEngine.deltaLabel(base.copy(delta = 2, isNew = false)))
+        assertEquals("▼1", RankEngine.deltaLabel(base.copy(delta = -1, isNew = false)))
+        assertEquals("—", RankEngine.deltaLabel(base.copy(delta = 0, isNew = false)))
+        assertEquals("—", RankEngine.deltaLabel(base.copy(delta = null, isNew = false)))
+        assertEquals("NEW", RankEngine.deltaLabel(base.copy(delta = null, isNew = true)))
+        val nf = TitleItem("nf:x:y", "x", 0, "S", emptyList(), "", "", 1, listOf("nfx"), null, false, source = TitleItem.SRC_NF)
+        assertEquals("—", RankEngine.deltaLabel(nf))
+    }
+
+    @Test
+    fun genreCounts_ordersGenresByFrequencyAndGenreOptionsIncludeTypeFiltersFirst() {
+        val items = RankEngine.listFor(data, "KR", "all", "all", "now").items
+        val counts = RankEngine.genreCounts(items)
+        assertTrue(counts.isNotEmpty())
+        assertTrue(counts.first().second >= counts.last().second)
+        assertTrue(counts.all { data.genres.any { g -> g.id == it.first } })
+
+        val opts = RankEngine.genreOptions(data)
+        assertEquals(listOf("all", "movie", "series"), opts.take(3))
+        assertEquals(3 + data.genres.size, opts.size)
+        // 모든 장르 옵션에 표시 이름 리소스가 있다
+        for (id in opts) {
+            val res = RankEngine.genreLabelRes(id)
+            assertTrue(res != 0)
+        }
+    }
+
+    @Test
+    fun enrich_fillsDescriptionAndGenresFromOverallList() {
+        val nfxItem = data.current["KR"]!!["nfx"]!!.first()
+        val enriched = RankEngine.enrich(data, "KR", nfxItem)
+        assertEquals(nfxItem.id, enriched.id)
+        val same = data.current["KR"]!!["all"]!!.firstOrNull { it.id == nfxItem.id }
+        if (same != null && same.desc.isNotBlank()) {
+            assertEquals(same.desc, enriched.desc)
+        }
+        assertEquals(nfxItem.rank, enriched.rank)
+    }
+
+    @Test
+    fun topByPlatform_excludesAllAndReturnsTopFirst() {
+        val top = RankEngine.topByPlatform(data, "KR")
+        assertTrue(top.size >= 6)
+        assertTrue(top.none { it.first.id == "all" })
+        for ((plat, list) in top) {
+            assertTrue(list.isNotEmpty())
+            assertEquals(1, list.first().rank)
+            assertEquals(plat.id, data.platforms.firstOrNull { it.id == plat.id }?.id)
+        }
+    }
+
+    @Test
+    fun parser_rejectsEmptyStringGracefully() {
+        // 잘못된 JSON 은 예외 → DataRepository 가 시드로 폴백한다
+        var threw = false
+        try {
+            RankingParser.parse("not json")
+        } catch (_: Throwable) {
+            threw = true
+        }
+        assertTrue(threw)
+    }
+}

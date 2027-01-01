@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English (default) -->
+<resources>
+    <string name="privacy_policy_url" translatable="false">https://jootaanim.github.io/ott-rank/privacy-policy.html</string>
+    <string name="contact_page_url" translatable="false">https://jootaanim.github.io/ott-rank/contact.html</string>
+    <string name="data_url" translatable="false">https://jootaanim.github.io/ott-rank/data/rankings.json</string>
+    <string name="admob_banner_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
+    <string name="app_version_label" translatable="false">v1.0.0</string>
+    <string name="operator_name" translatable="false">psdus</string>
+    <string name="contact_email" translatable="false">psdus0331@gmail.com</string>
+    <string name="app_package" translatable="false">com.jootaanim.ottrank</string>
+    <string name="app_name">Simple OTT Rank</string>
+    <string name="tab_rank">Rank</string>
+    <string name="tab_compare">OTT Compare</string>
+    <string name="tab_genre">Genres</string>
+    <string name="tab_settings">Settings</string>
+    <string name="header_sub">OTT popularity · updates every 30 min</string>
+    <string name="btn_refresh">↻ Refresh</string>
+    <string name="refreshing">Loading…</string>
+    <string name="updated_at">Updated %1$s</string>
+    <string name="collect_day">Day %1$d of collection</string>
+    <string name="period_now">Now</string>
+    <string name="period_1d">1 Day</string>
+    <string name="period_7d">1 Week</string>
+    <string name="period_30d">1 Month</string>
+    <string name="period_365d">1 Year</string>
+    <string name="filter_country">Country</string>
+    <string name="filter_platform">OTT</string>
+    <string name="filter_genre">Genre</string>
+    <string name="filter_all">All</string>
+    <string name="filter_sheet_title_country">Choose country</string>
+    <string name="filter_sheet_title_platform">Choose OTT</string>
+    <string name="filter_sheet_title_genre">Choose genre</string>
+    <string name="genre_movie">Movies</string>
+    <string name="genre_series">Series</string>
+    <string name="genre_drm">Drama</string>
+    <string name="genre_act">Action &amp; Adventure</string>
+    <string name="genre_cmy">Comedy</string>
+    <string name="genre_trl">Mystery &amp; Thriller</string>
+    <string name="genre_rma">Romance</string>
+    <string name="genre_scf">Sci-Fi</string>
+    <string name="genre_ani">Animation</string>
+    <string name="genre_doc">Documentary</string>
+    <string name="genre_crm">Crime</string>
+    <string name="genre_fnt">Fantasy</string>
+    <string name="genre_rly">Reality</string>
+    <string name="genre_hst">History</string>
+    <string name="type_movie">Movie</string>
+    <string name="type_series">Series</string>
+    <string name="badge_new">NEW</string>
+    <string name="note_partial">Day %1$d of collection — accumulating (%2$d of %3$d days)</string>
+    <string name="note_netflix_week">Official Netflix Top 10 · week of %1$s</string>
+    <string name="note_basis">OTTs don’t publish live ratings (%), so we show popularity ranks and a trend score.</string>
+    <string name="label_trend_score">Trend score</string>
+    <string name="label_views">Weekly views</string>
+    <string name="label_hours">Weekly hours</string>
+    <string name="label_weeks_top10">%1$d weeks in Top 10</string>
+    <string name="label_source">Source</string>
+    <string name="source_justwatch">JustWatch popularity rank</string>
+    <string name="source_netflix">Netflix Tudum Top 10</string>
+    <string name="compare_platform_title">Top 3 by OTT</string>
+    <string name="compare_country_title">No.1 by country</string>
+    <string name="compare_no_data">No ranking for this OTT in this country</string>
+    <string name="genre_share_title">Genre share</string>
+    <string name="genre_top_title">Top 3 by genre</string>
+    <string name="genre_share_basis">Share of genres among the top %2$d titles on %1$s</string>
+    <string name="genre_titles_count">%1$d titles</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_sub">App settings</string>
+    <string name="section_default_country">Default country</string>
+    <string name="default_country_desc">The home screen opens on this country.</string>
+    <string name="section_data">About the data</string>
+    <string name="data_basis_title">Popularity rank, not a ratings percentage</string>
+    <string name="data_basis_body">OTT platforms do not publish official ratings (%) updated every 30 minutes. This app collects JustWatch public popularity rankings and the official Netflix Tudum Top 10 (weekly views and hours) every 30 minutes.</string>
+    <string name="data_sources">Data sources</string>
+    <string name="source_justwatch_desc">Popularity ranking by country, OTT and genre</string>
+    <string name="source_netflix_desc">Official weekly views, hours and country Top 10</string>
+    <string name="update_cycle">Update cycle</string>
+    <string name="update_cycle_value">Every 30 minutes</string>
+    <string name="period_guide">“Now” shows the live popularity rank. 1 day · 1 week · 1 month · 1 year show a trend score accumulated over the period (the collection day is shown while it builds up).</string>
+    <string name="section_info">Info</string>
+    <string name="contact_info_title">Contact &amp; App info</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="app_version">App version</string>
+    <string name="admob_notice">A Google AdMob banner ad appears at the bottom of the screen.</string>
+    <string name="contact_intro">Tell us about any question or inconvenience. You can reach us directly below.</string>
+    <string name="contact_operator_label">Operator</string>
+    <string name="contact_email_label">Email</string>
+    <string name="contact_open_email">Send email</string>
+    <string name="contact_copy_email">Copy email</string>
+    <string name="contact_copy_done">Email address copied</string>
+    <string name="contact_copy_failed">Couldn’t copy</string>
+    <string name="contact_page">Open contact page</string>
+    <string name="btn_close">Close</string>
+    <string name="detail_title">Title details</string>
+    <string name="detail_year">Year</string>
+    <string name="detail_genres">Genres</string>
+    <string name="detail_platforms">Available on</string>
+    <string name="detail_rank">Rank</string>
+    <string name="detail_rank_value">#%1$d</string>
+    <string name="detail_no_platform">Other OTT</string>
+    <string name="empty_title">No rankings to show</string>
+    <string name="empty_body">Try another country, OTT or genre.</string>
+    <string name="toast_updated">Rankings refreshed</string>
+    <string name="toast_offline">Showing saved data (offline)</string>
+    <string name="toast_refresh_failed">Couldn’t load the latest data</string>
+    <string name="toast_cant_open_browser">Couldn’t open the browser</string>
+</resources>

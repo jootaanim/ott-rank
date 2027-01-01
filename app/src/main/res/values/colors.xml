@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 기본(라이트) 색 — 주 화면은 선택한 테마 팔레트(ThemePalette)로 칠하고, 여기 색은 다이얼로그·기본 테마용 -->
+    <color name="ground">#F4F6FA</color>
+    <color name="card">#FFFFFF</color>
+    <color name="text_primary">#0B1220</color>
+    <color name="text_secondary">#44505F</color>
+    <color name="blue">#1F6FEB</color>
+    <color name="blue_soft">#E7F0FF</color>
+    <color name="white">#FFFFFF</color>
+</resources>

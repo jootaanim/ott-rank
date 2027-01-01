@@ -1,0 +1,424 @@
+package com.jootaanim.ottrank
+
+import com.jootaanim.ottrank.MainActivity.Companion.MATCH
+import com.jootaanim.ottrank.MainActivity.Companion.WRAP
+
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.abs
+
+/** 화면 공용 UI 조각 — 기간 칩 · 필터 · 순위 카드 · 포스터 썸네일. */
+
+internal fun MainActivity.addBlock(col: LinearLayout, v: View, topDp: Float = 0f, bottomDp: Float = 0f) {
+    col.addView(
+        v,
+        LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            topMargin = dp(topDp)
+            bottomMargin = dp(bottomDp)
+        }
+    )
+}
+
+internal fun MainActivity.pageColumn(tag: String): LinearLayout = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(dp(20f), dp(14f), dp(20f), dp(28f))
+    this.tag = tag
+}
+
+internal fun MainActivity.sectionHeader(title: String, sub: String? = null): View {
+    val p = palette()
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    col.addView(styledText(title, 22f, p.text, bold = true))
+    if (!sub.isNullOrBlank()) {
+        col.addView(
+            styledText(sub, 12.5f, p.textSecondary).apply { setPadding(0, dp(4f), 0, 0) },
+            matchWrap(),
+        )
+    }
+    return col
+}
+
+/** 기간 칩 한 줄: 현재 | 1일 | 1주 | 1달 | 1년 */
+internal fun MainActivity.periodChips(): View {
+    val p = palette()
+    val scroll = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        overScrollMode = View.OVER_SCROLL_NEVER
+        tag = "period_row"
+    }
+    val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    for (pid in RankEngine.PERIODS) {
+        val selected = pid == period
+        val tv = TextView(this).apply {
+            text = getString(RankEngine.periodLabelRes(pid))
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            includeFontPadding = false
+            typeface = if (selected) boldTypeface() else mediumTypeface()
+            setTextColor(if (selected) p.onAccent else p.textSecondary)
+            background = if (selected) rounded(p.accent, 18f) else rounded(p.chipBg, 18f)
+            isClickable = true
+            isFocusable = true
+            minimumHeight = dp(40f)
+            minimumWidth = dp(48f)
+            setPadding(dp(10f), 0, dp(10f), 0)
+            tag = "period_$pid"
+            setOnClickListener { selectPeriod(pid) }
+        }
+        row.addView(tv, LinearLayout.LayoutParams(WRAP, dp(40f)).apply { rightMargin = dp(6f) })
+    }
+    scroll.addView(row, FrameLayout.LayoutParams(WRAP, WRAP))
+    return scroll
+}
+
+/** 국가 · OTT · 장르 선택 버튼 3개 */
+internal fun MainActivity.filterRow(showPlatform: Boolean = true, showGenre: Boolean = true): View {
+    val p = palette()
+    val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        tag = "filter_row"
+    }
+    val c = data.countries.firstOrNull { it.code == country }
+    val countryText = if (c != null) "${c.flag()} ${c.displayName(isKo())}" else country
+    val platformText = RankEngine.platformName(data, platform, getString(R.string.filter_all))
+    val genreText = getString(RankEngine.genreLabelRes(genre))
+
+    fun filterButton(label: String, value: String, tagName: String, weight: Float, onClick: () -> Unit): View {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rippleBg(p.card, 14f, p.ripple, 1.2f, p.divider)
+            setPadding(dp(12f), 0, dp(10f), 0)
+            isClickable = true
+            isFocusable = true
+            minimumHeight = dp(54f)
+            this.tag = tagName
+            setOnClickListener { onClick() }
+        }
+        col.addView(styledText(label, 10.5f, p.textMuted, medium = true))
+        val v = styledText("$value ▾", 13f, p.text, bold = true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(2f), 0, 0)
+            tag = "${tagName}_value"
+        }
+        col.addView(v, matchWrap())
+        return col
+    }
+
+    var total = 0f
+    if (true) total += 1.25f
+    if (showPlatform) total += 1f
+    if (showGenre) total += 1f
+
+    val countryBtn = filterButton(getString(R.string.filter_country), countryText, "filter_country", 1.25f) {
+        openFilterSheet("country")
+    }
+    row.addView(countryBtn, LinearLayout.LayoutParams(0, dp(56f), 1.25f))
+    if (showPlatform) {
+        val btn = filterButton(getString(R.string.filter_platform), platformText, "filter_platform", 1f) {
+            openFilterSheet("platform")
+        }
+        row.addView(btn, LinearLayout.LayoutParams(0, dp(56f), 1f).apply { leftMargin = dp(8f) })
+    }
+    if (showGenre) {
+        val btn = filterButton(getString(R.string.filter_genre), genreText, "filter_genre", 1f) {
+            openFilterSheet("genre")
+        }
+        row.addView(btn, LinearLayout.LayoutParams(0, dp(56f), 1f).apply { leftMargin = dp(8f) })
+    }
+    return row
+}
+
+/** 안내 카드(누적 중 · Netflix 공식 · 기준 안내) */
+internal fun MainActivity.noteCard(text: String, tagName: String = "period_note", accent: Boolean = true): View {
+    val p = palette()
+    val tv = styledText(text, 12.5f, if (accent) p.accent else p.textSecondary, medium = true).apply {
+        setLineSpacing(0f, 1.2f)
+    }
+    val box = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(if (accent) p.accentSoft else p.cardAlt, 14f)
+        setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+        this.tag = tagName
+    }
+    box.addView(tv, matchWrap())
+    return box
+}
+
+/** 작품의 색상 썸네일 위에 포스터를 덮어쓴다. (테스트·오프라인에서는 색상 썸네일만 보인다) */
+internal fun MainActivity.posterThumb(item: TitleItem, wDp: Float = 54f, hDp: Float = 78f, radiusDp: Float = 10f): View {
+    val p = palette()
+    val pair = posterColors(item.title)
+    val frame = FrameLayout(this).apply {
+        background = rounded(pair[0], radiusDp)
+        clipToOutline = true
+        tag = "poster_${item.id}"
+    }
+    val grad = View(this).apply {
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(pair[0], pair[1]),
+        ).apply { cornerRadius = dp(radiusDp).toFloat() }
+    }
+    frame.addView(grad, FrameLayout.LayoutParams(MATCH, MATCH))
+    val letter = styledText(item.title.trim().take(1).uppercase(Locale.getDefault()), hDp / 3.6f, 0xFFFFFFFF.toInt(), bold = true).apply {
+        gravity = Gravity.CENTER
+    }
+    frame.addView(letter, FrameLayout.LayoutParams(MATCH, MATCH))
+    val img = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        tag = "poster_image_${item.id}"
+    }
+    frame.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
+    PosterLoader.load(item.poster, img)
+    return frame
+}
+
+private val POSTER_PAIRS = listOf(
+    intArrayOf(0xFF5B8DEF.toInt(), 0xFF2F5FD0.toInt()),
+    intArrayOf(0xFF7C5CFC.toInt(), 0xFF4B2ED8.toInt()),
+    intArrayOf(0xFFF26B8A.toInt(), 0xFFC93B63.toInt()),
+    intArrayOf(0xFFF59E0B.toInt(), 0xFFD97706.toInt()),
+    intArrayOf(0xFF10B981.toInt(), 0xFF0E8A63.toInt()),
+    intArrayOf(0xFF0EA5E9.toInt(), 0xFF0369A1.toInt()),
+    intArrayOf(0xFFEF4444.toInt(), 0xFFB91C1C.toInt()),
+    intArrayOf(0xFF8B5CF6.toInt(), 0xFF5B21B6.toInt()),
+    intArrayOf(0xFF14B8A6.toInt(), 0xFF0F766E.toInt()),
+    intArrayOf(0xFFEC4899.toInt(), 0xFF9D174D.toInt()),
+)
+
+internal fun posterColors(title: String): IntArray {
+    val h = abs(title.hashCode())
+    return POSTER_PAIRS[h % POSTER_PAIRS.size]
+}
+
+internal fun parseHexColor(hex: String, fallback: Int = 0xFF1F6FEB.toInt()): Int = try {
+    Color.parseColor(hex)
+} catch (_: Throwable) {
+    fallback
+}
+
+/** OTT 배지 — 플랫폼 고유 색 바탕에 흰 글씨. */
+internal fun MainActivity.platformBadge(platformId: String, sizeSp: Float = 10f): TextView {
+    val p = palette()
+    val color = parseHexColor(RankEngine.platformColor(data, platformId), p.accent)
+    val name = data.platforms.firstOrNull { it.id == platformId }?.name ?: platformId
+    return TextView(this).apply {
+        text = name
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+        setTextColor(0xFFFFFFFF.toInt())
+        typeface = boldTypeface()
+        includeFontPadding = false
+        gravity = Gravity.CENTER
+        background = rounded(color, 6f)
+        setPadding(dp(6f), dp(2.5f), dp(6f), dp(2.5f))
+        tag = "badge_$platformId"
+    }
+}
+
+internal fun MainActivity.deltaColor(item: TitleItem): Int {
+    val p = palette()
+    return when {
+        item.source == TitleItem.SRC_NF -> p.textMuted
+        item.isNew -> p.isNew
+        item.delta == null -> p.textMuted
+        item.delta > 0 -> p.up
+        item.delta < 0 -> p.down
+        else -> p.textMuted
+    }
+}
+
+internal fun MainActivity.deltaText(item: TitleItem): String = RankEngine.deltaLabel(item)
+
+internal fun formatCount(v: Long): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(v)
+
+/** 카드 한 장(둥근 흰 카드) */
+internal fun MainActivity.cardBox(radiusDp: Float = 18f, padDp: Float = 14f, fill: Int? = null): LinearLayout = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    background = rounded(fill ?: palette().card, radiusDp)
+    setPadding(dp(padDp), dp(padDp), dp(padDp), dp(padDp))
+    clipToOutline = true
+}
+
+/** 순위 카드 한 줄. */
+internal fun MainActivity.rankCard(item: TitleItem, tagName: String, onClick: (() -> Unit)? = null): View {
+    val p = palette()
+    val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = rippleBg(p.card, 18f, p.ripple, if (item.rank == 1) 1.5f else 0f, p.gold)
+        setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
+        clipToOutline = true
+        isClickable = onClick != null
+        isFocusable = onClick != null
+        this.tag = tagName
+        if (onClick != null) setOnClickListener { onClick() }
+    }
+    // 순위 숫자 — 1~3위는 메달 색 원형 배지
+    val medal = when (item.rank) {
+        1 -> p.gold
+        2 -> p.silver
+        3 -> p.bronze
+        else -> 0
+    }
+    val rankView = TextView(this).apply {
+        text = item.rank.toString()
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        if (medal != 0) {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(0xFFFFFFFF.toInt())
+            typeface = boldTypeface()
+            background = circleDrawable(medal)
+        } else {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(p.textMuted)
+            typeface = boldTypeface()
+        }
+        tag = "rank_num_${item.rank}"
+    }
+    row.addView(rankView, LinearLayout.LayoutParams(dp(32f), dp(32f)).apply { gravity = Gravity.CENTER_VERTICAL })
+    row.addView(
+        posterThumb(item, 52f, 74f, 10f),
+        LinearLayout.LayoutParams(dp(52f), dp(74f)).apply { leftMargin = dp(8f) }
+    )
+
+    val mid = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(12f), 0, 0, 0)
+    }
+    mid.addView(
+        styledText(item.title, 15f, p.text, bold = true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setLineSpacing(0f, 1.05f)
+            tag = "title_${item.rank}"
+        },
+        matchWrap(),
+    )
+    val metaParts = ArrayList<String>()
+    if (item.year > 0) metaParts.add(item.year.toString())
+    metaParts.add(getString(if (item.isMovie) R.string.type_movie else R.string.type_series))
+    val firstGenre = item.genres.firstOrNull()
+    if (firstGenre != null) metaParts.add(getString(RankEngine.genreLabelRes(firstGenre)))
+    mid.addView(
+        styledText(metaParts.joinToString(" · "), 11.5f, p.textSecondary).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(3f), 0, 0)
+        },
+        matchWrap(),
+    )
+
+    // OTT 배지 + 순위 변동
+    val bottom = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(6f), 0, 0)
+    }
+    val badges = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    val plats = item.platforms.take(2)
+    if (plats.isEmpty()) {
+        badges.addView(
+            TextView(this).apply {
+                text = getString(R.string.detail_no_platform)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                setTextColor(p.textSecondary)
+                background = rounded(p.chipBg, 6f)
+                setPadding(dp(6f), dp(2.5f), dp(6f), dp(2.5f))
+                includeFontPadding = false
+            }
+        )
+    } else {
+        for ((i, pid) in plats.withIndex()) {
+            badges.addView(
+                platformBadge(pid),
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { if (i > 0) leftMargin = dp(4f) }
+            )
+        }
+    }
+    bottom.addView(badges, LinearLayout.LayoutParams(0, WRAP, 1f))
+
+    val delta = TextView(this).apply {
+        text = deltaText(item)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        setTextColor(deltaColor(item))
+        typeface = boldTypeface()
+        includeFontPadding = false
+        tag = "delta_${item.rank}"
+    }
+    bottom.addView(delta)
+
+    mid.addView(bottom, matchWrap())
+
+    // 트렌드 지수 · Netflix 공식 수치
+    val trendParts = ArrayList<String>()
+    if (item.source == TitleItem.SRC_NF) {
+        if (item.views > 0) trendParts.add("${getString(R.string.label_views)} ${formatCount(item.views)}")
+        if (item.weeks > 0) trendParts.add(getString(R.string.label_weeks_top10, item.weeks))
+    } else {
+        if (item.score > 0) trendParts.add("${getString(R.string.label_trend_score)} ${item.score}")
+    }
+    if (trendParts.isNotEmpty()) {
+        mid.addView(
+            styledText(trendParts.joinToString(" · "), 11f, p.textMuted, medium = true).apply {
+                setPadding(0, dp(5f), 0, 0)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            matchWrap(),
+        )
+    }
+    row.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
+    return row
+}
+
+/** 하단 시트 공통 껍데기: 어두운 배경(누르면 닫힘) + 아래에서 올라오는 둥근 카드. */
+internal fun MainActivity.sheetShell(tagName: String, content: View, onScrim: () -> Unit = { dismissSheet() }): View {
+    val p = palette()
+    val overlay = FrameLayout(this).apply { this.tag = "sheet_overlay" }
+    val scrim = View(this).apply {
+        setBackgroundColor(0x99000000.toInt())
+        isClickable = true
+        tag = "sheet_scrim"
+        setOnClickListener { onScrim() }
+    }
+    overlay.addView(scrim, FrameLayout.LayoutParams(MATCH, MATCH))
+    val sheet = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(p.card, 24f)
+        setPadding(dp(20f), dp(10f), dp(20f), dp(20f))
+        clipToOutline = true
+        this.tag = tagName
+    }
+    val handle = View(this).apply {
+        background = rounded(p.divider, 3f)
+    }
+    sheet.addView(handle, LinearLayout.LayoutParams(dp(40f), dp(4f)).apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        bottomMargin = dp(12f)
+    })
+    sheet.addView(content, matchWrap())
+    overlay.addView(sheet, FrameLayout.LayoutParams(MATCH, WRAP).apply { gravity = Gravity.BOTTOM })
+    return overlay
+}

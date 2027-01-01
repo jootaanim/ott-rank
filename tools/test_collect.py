@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""tools/collect.py 단위 테스트 — python3 -m unittest tools/test_collect.py"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import collect  # noqa: E402
+
+
+class HelperTest(unittest.TestCase):
+    def test_resolve_poster(self):
+        self.assertEqual(
+            collect.resolve_poster("/poster/359544722/{profile}/the-90s-club.{format}"),
+            "https://images.justwatch.com/poster/359544722/s166/the-90s-club.jpg",
+        )
+        self.assertEqual(collect.resolve_poster(None), "")
+        self.assertEqual(collect.resolve_poster(""), "")
+
+    def test_clean_desc_trims_and_flattens(self):
+        self.assertEqual(collect.clean_desc("  hello \n  world  "), "hello world")
+        self.assertEqual(len(collect.clean_desc("x" * 500)), 160)
+        self.assertEqual(collect.clean_desc(None), "")
+
+    def test_normalize_jw_node(self):
+        node = {
+            "objectId": 42257,
+            "objectType": "SHOW",
+            "content": {
+                "title": "시그널",
+                "originalReleaseYear": 2016,
+                "posterUrl": "/poster/251933459/{profile}/signal.{format}",
+                "shortDescription": "줄거리",
+                "genres": [{"shortName": "drm"}, {"shortName": "zzz"}, {"shortName": "crm"}],
+            },
+            "offers": [{"package": {"shortName": "nfx"}}, {"package": {"shortName": "nfa"}},
+                       {"package": {"shortName": "hlu"}}, {"package": {"shortName": "amp"}}],
+        }
+        item = collect.normalize_jw_node(node, 2, "ko")
+        self.assertEqual(item["id"], "42257")
+        self.assertEqual(item["type"], "S")
+        self.assertEqual(item["genres"], ["drm", "crm"])
+        self.assertEqual(item["rank"], 2)
+        self.assertEqual(item["year"], 2016)
+        self.assertEqual(item["poster"], "https://images.justwatch.com/poster/251933459/s166/signal.jpg")
+        self.assertEqual(collect.platforms_from_offers(node["offers"]), ["nfx", "prv"])
+
+    def test_platform_mapping_covers_country_specific_codes(self):
+        self.assertEqual(collect.JW_TO_PLATFORM["amp"], "prv")   # US/JP Prime Video
+        self.assertEqual(collect.JW_TO_PLATFORM["prv"], "prv")   # KR Prime Video
+        self.assertEqual(collect.JW_TO_PLATFORM["mxx"], "mxx")   # HBO Max
+        self.assertEqual(collect.JW_TO_PLATFORM["tvk"], "tvk")   # TVING
+        self.assertEqual(collect.JW_TO_PLATFORM["wav"], "wav")   # wavve
+        self.assertEqual(collect.JW_TO_PLATFORM["cou"], "cou")   # Coupang Play
+
+    def test_genre_ids_are_the_verified_justwatch_codes(self):
+        for g in ["drm", "act", "cmy", "trl", "rma", "scf", "ani", "doc", "crm", "fnt", "rly", "hst"]:
+            self.assertIn(g, collect.GENRE_IDS)
+
+
+class HistoryTest(unittest.TestCase):
+    def _current(self, ranks):
+        items = []
+        for i, (tid, title) in enumerate(ranks, start=1):
+            items.append({
+                "id": tid, "title": title, "year": 2020, "type": "S", "genres": ["drm"],
+                "poster": "p", "desc": "", "rank": i, "platforms": ["nfx"], "delta": 0, "isNew": False,
+            })
+        return {"KR": {"platforms": ["nfx"], "lists": {"all": items, "nfx": [dict(x) for x in items[:3]]}}}
+
+    def test_update_daily_snapshot_accumulates_points(self):
+        cur = self._current([("1", "A"), ("2", "B")])
+        daily = collect.update_daily_snapshot({}, cur, "2027-01-01")
+        self.assertEqual(daily["runs"], 1)
+        self.assertEqual(daily["countries"]["KR"]["all"]["1"]["pts"], 30)
+        self.assertEqual(daily["countries"]["KR"]["all"]["2"]["pts"], 29)
+        daily = collect.update_daily_snapshot(daily, cur, "2027-01-01")
+        self.assertEqual(daily["runs"], 2)
+        self.assertEqual(daily["countries"]["KR"]["all"]["1"]["n"], 2)
+        self.assertEqual(daily["countries"]["KR"]["all"]["1"]["pts"], 60)
+        # 새 날짜면 초기화
+        fresh = collect.update_daily_snapshot(daily, cur, "2027-01-02")
+        self.assertEqual(fresh["date"], "2027-01-02")
+        self.assertEqual(fresh["runs"], 1)
+
+    def test_aggregate_period_ranks_by_average_points(self):
+        # 1일: A 1위(30점) / B 2위(29점), 2일: B 1위(30) / A 2위(29) → 평균 동률(29.5) → id 순
+        d1 = {"countries": {"KR": {"all": {
+            "1": {"t": "A", "y": 2020, "ty": "S", "g": ["drm"], "p": "pa", "pl": ["nfx"], "pts": 30, "n": 1},
+            "2": {"t": "B", "y": 2021, "ty": "M", "g": ["cmy"], "p": "pb", "pl": ["nfx"], "pts": 29, "n": 1},
+        }}}}
+        d2 = {"countries": {"KR": {"all": {
+            "1": {"t": "A", "y": 2020, "ty": "S", "g": ["drm"], "p": "pa", "pl": ["nfx"], "pts": 29, "n": 1},
+            "2": {"t": "B", "y": 2021, "ty": "M", "g": ["cmy"], "p": "pb", "pl": ["nfx"], "pts": 30, "n": 1},
+            "3": {"t": "C", "y": 2022, "ty": "S", "g": [], "p": "pc", "pl": [], "pts": 28, "n": 1},
+        }}}}
+        out = collect.aggregate_period([d1, d2], "KR", "all")
+        self.assertEqual(len(out), 3)
+        by_title = {o["title"]: o for o in out}
+        self.assertEqual(by_title["C"]["score"], 93)          # 28/30*100 = 93.3
+        self.assertEqual(by_title["A"]["samples"], 2)
+        self.assertEqual(by_title["A"]["score"], 98)          # 29.5/30*100 = 98.3
+        self.assertEqual(out[0]["rank"], 1)
+
+    def test_apply_deltas_up_down_new_and_first_run(self):
+        cur = self._current([("1", "A"), ("2", "B"), ("3", "C")])
+        collect.apply_deltas(cur, None, had_last_run=False)
+        self.assertTrue(all(i["delta"] == 0 and i["isNew"] is False for i in cur["KR"]["lists"]["all"]))
+        last = {"ranks": {"KR": {"all": {"1": 2, "2": 1}, "nfx": {}}}}
+        collect.apply_deltas(cur, last, had_last_run=True)
+        items = cur["KR"]["lists"]["all"]
+        self.assertEqual(items[0]["delta"], 1)     # 2위 → 1위 ▲1
+        self.assertEqual(items[1]["delta"], -1)    # 1위 → 2위 ▼1
+        self.assertIsNone(items[2]["delta"])
+        self.assertTrue(items[2]["isNew"])
+
+    def test_build_periods_reads_daily_files_within_window(self):
+        with tempfile.TemporaryDirectory() as td:
+            hist = Path(td)
+            (hist / "daily").mkdir()
+            today = dt.date(2027, 1, 10)
+            for off, pts in [(0, 30), (1, 29), (20, 5)]:
+                day = (today - dt.timedelta(days=off)).isoformat()
+                rec = {"KR": {"all": {"1": {"t": "A", "y": 2020, "ty": "S", "g": ["drm"], "p": "p",
+                                            "pl": ["nfx"], "pts": pts, "n": 1}}}}
+                (hist / "daily" / f"{day}.json").write_text(json.dumps({"date": day, "runs": 1, "countries": rec}))
+            cur = self._current([("1", "A")])
+            periods, meta = collect.build_periods(hist, today, cur)
+            self.assertEqual(meta["1d"]["samples"], 1)
+            self.assertFalse(meta["1d"]["partial"])
+            self.assertEqual(meta["7d"]["samples"], 2)
+            self.assertTrue(meta["7d"]["partial"])
+            self.assertEqual(meta["30d"]["samples"], 3)
+            self.assertEqual(periods["7d"]["KR"]["all"][0]["score"], 98)  # (30+29)/2/30*100
+            self.assertEqual(periods["30d"]["KR"]["all"][0]["samples"], 3)
+
+
+class NetflixTest(unittest.TestCase):
+    GLOBAL = (
+        "week\tcategory\tweekly_rank\tshow_title\tseason_title\tweekly_hours_viewed\truntime\tweekly_views\tcumulative_weeks_in_top_10\n"
+        "2026-12-06\tTV (English)\t1\tOLD SHOW\tOld: Season 1\t1000\t1\t500\t5\n"
+        "2026-12-27\tFilms (English)\t1\tBig Film\tN/A\t50800000\t2.4\t20900000\t1\n"
+        "2026-12-27\tTV (Non-English)\t1\tKorean Show\tKorean Show: Season 2\t9000000\t1\t3000000\t3\n"
+        "2026-12-27\tTV (English)\t1\tUS Show\tUS Show: Season 1\t8000000\t1\t2500000\t2\n"
+    )
+    COUNTRIES = (
+        "country_name\tcountry_iso2\tweek\tcategory\tweekly_rank\tshow_title\tseason_title\tcumulative_weeks_in_top_10\n"
+        "South Korea\tKR\t2026-12-27\tTV\t1\tKorean Show\tKorean Show: Season 2\t3\n"
+        "South Korea\tKR\t2026-12-27\tFilms\t1\tBig Film\tN/A\t1\n"
+        "South Korea\tKR\t2026-12-20\tTV\t1\tKorean Show\tKorean Show: Season 2\t2\n"
+        "South Korea\tKR\t2026-12-20\tTV\t2\tOther Show\tOther Show: Season 1\t1\n"
+        "United States\tUS\t2026-12-27\tTV\t1\tUS Show\tUS Show: Season 1\t2\n"
+    )
+
+    def test_build_netflix_official(self):
+        out = collect.build_netflix_official(self.GLOBAL, self.COUNTRIES, ["KR", "US"])
+        self.assertEqual(out["latestWeek"], "2026-12-27")
+        self.assertEqual(out["globalLatestWeek"], "2026-12-27")
+        self.assertEqual(out["globalWeekly"][0]["title"], "Big Film")
+        self.assertEqual(out["globalWeekly"][0]["views"], 20900000)
+        self.assertEqual(len(out["globalWeekly"]), 3)
+        kr = out["countries"]["KR"]
+        self.assertTrue(kr["week"])
+        # 주간: 점수 = 11-순위 → TV1위(10) 와 Films1위(10) 동률, 합산
+        titles = [x["title"] for x in kr["week"]]
+        self.assertIn("Big Film", titles)
+        self.assertIn("Korean Show", titles)
+        # 월간: Korean Show 2주 연속(10+10) + Other Show(10) → Korean Show 최상위
+        self.assertEqual(kr["month"][0]["title"], "Korean Show")
+        self.assertEqual(kr["month"][0]["weeks"], 2)   # 이 창(2주) 안에서 Top10 에 오른 주 수
+        # 연간도 동일하게 계산됨
+        self.assertTrue(kr["year"])
+        self.assertEqual(out["countries"]["US"]["week"][0]["title"], "US Show")
+        self.assertNotIn("FR", out["countries"])
+
+
+class EndToEndTest(unittest.TestCase):
+    def test_main_runs_offline_with_mocked_network(self):
+        def fake_fetch(country, sleep_s=0.0):
+            code = country["code"]
+            items = []
+            for i, t in enumerate([f"{code} Show One", f"{code} Show Two"], start=1):
+                items.append({
+                    "id": f"{code}{i}", "title": t, "year": 2026, "type": "S", "genres": ["drm"],
+                    "poster": "p", "desc": "d", "rank": i, "platforms": ["nfx"], "delta": 0, "isNew": False,
+                })
+            return {"platforms": ["nfx"], "lists": {"all": items, "nfx": items}}
+
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "data"
+            seed = Path(td) / "seed.json"
+            cache = Path(td) / "netflix_official.json"
+            with mock.patch.object(collect, "fetch_country", side_effect=fake_fetch), \
+                 mock.patch.object(collect, "http_get_text", side_effect=[NetflixTest.GLOBAL, NetflixTest.COUNTRIES]):
+                rc = collect.main(["--out", str(out_dir), "--seed-out", str(seed),
+                                   "--netflix-cache", str(cache), "--force-netflix"])
+            self.assertEqual(rc, 0)
+            data = json.loads((out_dir / "rankings.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["schema"], 1)
+            self.assertEqual(len(data["countries"]), 10)
+            self.assertEqual(data["collectDay"], 1)
+            self.assertEqual(data["current"]["KR"]["lists"]["nfx"][0]["title"], "KR Show One")
+            self.assertEqual(data["periodMeta"]["7d"]["partial"], True)
+            self.assertEqual(data["netflix"]["latestWeek"], "2026-12-27")
+            self.assertEqual(seed.read_text(encoding="utf-8"), (out_dir / "rankings.json").read_text(encoding="utf-8"))
+            self.assertTrue((out_dir / "history" / "daily").is_dir())
+            self.assertTrue((out_dir / "history" / "last_run.json").is_file())
+
+            # 두 번째 실행: 순위가 바뀌면 delta 가 계산된다
+            def fake_fetch2(country, sleep_s=0.0):
+                code = country["code"]
+                items = []
+                for i, t in enumerate([f"{code} Show Two", f"{code} Show One", f"{code} Show Three"], start=1):
+                    items.append({
+                        "id": f"{code}{'2' if i == 1 else ('1' if i == 2 else '3')}", "title": t, "year": 2026,
+                        "type": "S", "genres": ["drm"], "poster": "p", "desc": "d", "rank": i,
+                        "platforms": ["nfx"], "delta": 0, "isNew": False,
+                    })
+                return {"platforms": ["nfx"], "lists": {"all": items, "nfx": items}}
+
+            with mock.patch.object(collect, "fetch_country", side_effect=fake_fetch2):
+                rc2 = collect.main(["--out", str(out_dir), "--seed-out", str(seed),
+                                    "--netflix-cache", str(cache), "--skip-netflix",
+                                    "--now", "2027-01-01T04:30:00Z"])
+            self.assertEqual(rc2, 0)
+            data2 = json.loads((out_dir / "rankings.json").read_text(encoding="utf-8"))
+            top = data2["current"]["KR"]["lists"]["nfx"]
+            self.assertEqual(top[0]["title"], "KR Show Two")
+            self.assertEqual(top[0]["delta"], 1)
+            self.assertEqual(top[1]["delta"], -1)
+            self.assertIsNone(top[2]["delta"])
+            self.assertTrue(top[2]["isNew"])
+            self.assertEqual(data2["periodMeta"]["1d"]["samples"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,469 @@
+package com.jootaanim.ottrank
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import java.util.Locale
+
+class MainActivity : AppCompatActivity() {
+
+    internal lateinit var settingsStore: SettingsStore
+    internal lateinit var data: RankingData
+
+    internal var tab: Int = TAB_RANK
+    internal var period: String = RankEngine.P_NOW
+    internal var country: String = "KR"
+    internal var platform: String = RankEngine.PLATFORM_ALL
+    internal var genre: String = RankEngine.GENRE_ALL
+    internal var loading: Boolean = false
+    internal var bannerLoaded: Boolean = false
+
+    // 오버레이(작품 상세 · 필터 선택) 상태
+    internal var sheetKind: String? = null
+    internal var sheetItem: TitleItem? = null
+
+    internal lateinit var root: LinearLayout
+    internal lateinit var pageHost: FrameLayout
+    internal lateinit var bannerSlot: FrameLayout
+    internal lateinit var bannerAdContainer: FrameLayout
+    internal lateinit var bannerTopLine: View
+    internal lateinit var tabBar: LinearLayout
+    internal var bannerAdView: AdView? = null
+    internal val tabViews = ArrayList<TextView>()
+    internal var refreshButton: TextView? = null
+
+    private var insetTop = 0
+    private var insetBottom = 0
+    internal val handler = Handler(Looper.getMainLooper())
+
+    /** 테스트에서 원격 갱신을 흉내 낼 때 쓴다. null 이면 실제 네트워크(DataRepository.fetchRemote). */
+    internal var remoteFetcher: ((String) -> RankingData?)? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        settingsStore = SettingsStore(this)
+        data = DataRepository.loadInitial(this)
+        country = settingsStore.defaultCountry().let { c ->
+            if (data.countries.any { it.code == c }) c else data.countries.firstOrNull()?.code ?: "KR"
+        }
+        savedInstanceState?.let { st ->
+            tab = st.getInt("tab", TAB_RANK).coerceIn(0, TAB_SETTINGS)
+            period = st.getString("period", period) ?: period
+            country = st.getString("country", country) ?: country
+            platform = st.getString("platform", platform) ?: platform
+            genre = st.getString("genre", genre) ?: genre
+        }
+        normalizeSelection()
+        setContentView(buildRoot())
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            insetTop = bars.top
+            insetBottom = bars.bottom
+            applyInsetsPadding()
+            insets
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    sheetKind != null -> dismissSheet()
+                    tab != TAB_RANK -> selectTab(TAB_RANK)
+                    else -> finish()
+                }
+            }
+        })
+        applyWindowAppearance()
+        render()
+        setupBanner()
+        if (!DataRepository.isTestEnvironment()) refresh(silent = true)
+    }
+
+    public override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", tab)
+        outState.putString("period", period)
+        outState.putString("country", country)
+        outState.putString("platform", platform)
+        outState.putString("genre", genre)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        render()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (bannerLoaded) bannerAdView?.resume()
+    }
+
+    override fun onPause() {
+        bannerAdView?.pause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        bannerAdView?.destroy()
+        bannerAdView = null
+        super.onDestroy()
+    }
+
+    // ───────────────────────── 테마 · 언어 ─────────────────────────
+
+    internal fun palette(): ThemePalette {
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        return AppThemes.forNight(night)
+    }
+
+    /** 한국어 로케일이면 국가 이름을 한국어로, 그 밖의 언어는 영어 이름으로 보여 준다. */
+    internal fun isKo(): Boolean = Locale.getDefault().language == "ko"
+
+    internal fun applyWindowAppearance() {
+        val p = palette()
+        try {
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.isAppearanceLightStatusBars = !p.isDark
+            controller.isAppearanceLightNavigationBars = !p.isDark
+        } catch (_: Throwable) {
+        }
+    }
+
+    // ───────────────────────── 선택 상태 ─────────────────────────
+
+    internal fun normalizeSelection() {
+        if (data.countries.none { it.code == country }) {
+            country = data.countries.firstOrNull()?.code ?: "KR"
+        }
+        if (!RankEngine.PERIODS.contains(period)) period = RankEngine.P_NOW
+        val avail = RankEngine.availablePlatforms(data, country).map { it.id }
+        if (!avail.contains(platform)) platform = RankEngine.PLATFORM_ALL
+        if (!RankEngine.genreOptions(data).contains(genre)) genre = RankEngine.GENRE_ALL
+    }
+
+    internal fun selectTab(index: Int) {
+        val next = index.coerceIn(0, TAB_SETTINGS)
+        if (next == tab && sheetKind == null) return
+        sheetKind = null
+        sheetItem = null
+        tab = next
+        render()
+    }
+
+    internal fun selectPeriod(next: String) {
+        if (!RankEngine.PERIODS.contains(next) || next == period) return
+        period = next
+        sheetKind = null
+        render()
+    }
+
+    internal fun selectCountry(code: String) {
+        if (data.countries.none { it.code == code }) return
+        country = code
+        settingsStore.setDefaultCountry(code)
+        val avail = RankEngine.availablePlatforms(data, country).map { it.id }
+        if (!avail.contains(platform)) platform = RankEngine.PLATFORM_ALL
+        sheetKind = null
+        render()
+    }
+
+    internal fun selectPlatform(id: String) {
+        val avail = RankEngine.availablePlatforms(data, country).map { it.id }
+        platform = if (avail.contains(id)) id else RankEngine.PLATFORM_ALL
+        sheetKind = null
+        render()
+    }
+
+    internal fun selectGenre(id: String) {
+        genre = if (RankEngine.genreOptions(data).contains(id)) id else RankEngine.GENRE_ALL
+        sheetKind = null
+        render()
+    }
+
+    // ───────────────────────── 데이터 갱신 ─────────────────────────
+
+    internal fun refresh(silent: Boolean = false) {
+        if (loading) return
+        loading = true
+        refreshButton?.let { it.text = getString(R.string.refreshing); it.isEnabled = false }
+        val url = getString(R.string.data_url)
+        Thread {
+            val fetched = remoteFetcher?.invoke(url) ?: DataRepository.fetchRemote(this, url)
+            runOnUiThread {
+                loading = false
+                refreshButton?.isEnabled = true
+                if (fetched != null) {
+                    data = fetched
+                    normalizeSelection()
+                    render()
+                    if (!silent) toast(getString(R.string.toast_updated))
+                } else {
+                    render()
+                    if (!silent) toast(getString(R.string.toast_refresh_failed))
+                }
+            }
+        }.start()
+    }
+
+    // ───────────────────────── 렌더 ─────────────────────────
+
+    internal fun render() {
+        if (!::pageHost.isInitialized) return
+        applyChrome()
+        pageHost.removeAllViews()
+        refreshButton = null
+        val content: View = when (tab) {
+            TAB_COMPARE -> wrapScroll(buildCompareScreen())
+            TAB_GENRE -> wrapScroll(buildGenreScreen())
+            TAB_SETTINGS -> wrapScroll(buildSettingsScreen())
+            else -> wrapScroll(buildRankScreen())
+        }
+        pageHost.addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
+        updateTabBar()
+        sheetKind?.let { kind -> pageHost.addView(buildSheetOverlay(kind), FrameLayout.LayoutParams(MATCH, MATCH)) }
+    }
+
+    internal fun wrapScroll(content: View): View {
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            tag = "page_scroll"
+        }
+        scroll.addView(content, FrameLayout.LayoutParams(MATCH, WRAP))
+        return scroll
+    }
+
+    private fun updateTabBar() {
+        val p = palette()
+        for ((i, v) in tabViews.withIndex()) {
+            val selected = i == tab
+            v.setTextColor(if (selected) p.accent else p.textSecondary)
+            v.typeface = if (selected) boldTypeface() else mediumTypeface()
+            v.background = if (selected) rounded(p.accentSoft, 18f) else rounded(0x00000000, 18f)
+        }
+    }
+
+    internal fun applyChrome() {
+        if (!::root.isInitialized) return
+        val p = palette()
+        root.setBackgroundColor(p.bg)
+        pageHost.setBackgroundColor(p.bg)
+        bannerSlot.setBackgroundColor(p.bgAlt)
+        bannerTopLine.setBackgroundColor(p.divider)
+        tabBar.background = rounded(p.bgAlt, 22f, 1f, p.divider)
+        applyWindowAppearance()
+        updateTabBar()
+    }
+
+    private fun applyInsetsPadding() {
+        if (!::root.isInitialized) return
+        root.setPadding(0, insetTop, 0, insetBottom)
+    }
+
+    // ───────────────────────── 외부 연결 · 문의 ─────────────────────────
+
+    internal fun openUrl(url: String) {
+        val uri = Uri.parse(url)
+        try {
+            CustomTabsIntent.Builder().build().launchUrl(this, uri)
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (_: Throwable) {
+                toast(getString(R.string.toast_cant_open_browser))
+            }
+        }
+    }
+
+    internal fun openPrivacyPolicy() = openUrl(getString(R.string.privacy_policy_url))
+
+    internal fun openContactPage() = openUrl(getString(R.string.contact_page_url))
+
+    internal fun openEmailClient() {
+        val email = getString(R.string.contact_email)
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email"))
+        try {
+            startActivity(intent)
+        } catch (_: Throwable) {
+            toast(getString(R.string.toast_cant_open_browser))
+        }
+    }
+
+    internal fun copyEmailToClipboard() {
+        try {
+            val email = getString(R.string.contact_email)
+            val cm = getSystemService(ClipboardManager::class.java)
+            cm?.setPrimaryClip(ClipData.newPlainText("email", email))
+            toast(getString(R.string.contact_copy_done))
+        } catch (_: Throwable) {
+            toast(getString(R.string.contact_copy_failed))
+        }
+    }
+
+    internal fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    // ───────────────────────── 하단 광고 (Google AdMob) ─────────────────────────
+
+    private fun setupBanner() {
+        if (DataRepository.isTestEnvironment()) return
+        try {
+            MobileAds.initialize(this) {}
+            val widthDp = resources.configuration.screenWidthDp
+            val adView = AdView(this).apply {
+                adUnitId = getString(R.string.admob_banner_unit_id)
+                setAdSize(
+                    if (widthDp > 0) AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this@MainActivity, widthDp)
+                    else AdSize.BANNER
+                )
+                adListener = object : AdListener() {
+                    override fun onAdLoaded() {
+                        bannerLoaded = true
+                        bannerSlot.visibility = View.VISIBLE
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        bannerLoaded = false
+                        bannerSlot.visibility = View.GONE
+                    }
+                }
+            }
+            bannerAdContainer.addView(
+                adView,
+                FrameLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER }
+            )
+            bannerAdView = adView
+            adView.loadAd(AdRequest.Builder().build())
+        } catch (_: Throwable) {
+            bannerSlot.visibility = View.GONE
+        }
+    }
+
+    /** 테스트용 — 실제 AdView 없이 배너 슬롯을 모의 높이로 펼쳐 비겹침 레이아웃을 검증한다. */
+    internal fun showMockBanner(heightDp: Int) {
+        bannerLoaded = true
+        bannerAdContainer.removeAllViews()
+        val mock = View(this).apply {
+            tag = "mock_banner"
+            layoutParams = FrameLayout.LayoutParams(MATCH, dp(heightDp.toFloat()))
+        }
+        bannerAdContainer.addView(mock)
+        bannerSlot.visibility = View.VISIBLE
+    }
+
+    // ───────────────────────── 기본 레이아웃 (세로 3단) ─────────────────────────
+
+    private fun buildRoot(): View {
+        // [본문(weight 1)] / [배너 슬롯] / [하단 탭바] — 서로 겹치지 않는 3단 구조.
+        val p = palette()
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(p.bg)
+            tag = "root_column"
+        }
+
+        pageHost = FrameLayout(this).apply {
+            tag = "page_host"
+            setBackgroundColor(p.bg)
+        }
+        root.addView(pageHost, LinearLayout.LayoutParams(MATCH, 0).apply { weight = 1f })
+
+        bannerSlot = FrameLayout(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(p.bgAlt)
+            tag = "banner_slot"
+        }
+        root.addView(bannerSlot, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        bannerTopLine = View(this).apply {
+            setBackgroundColor(p.divider)
+            tag = "banner_top_line"
+        }
+        bannerSlot.addView(bannerTopLine, FrameLayout.LayoutParams(MATCH, dp(1f)).apply { gravity = Gravity.TOP })
+
+        bannerAdContainer = FrameLayout(this).apply {
+            setPadding(0, dp(4f), 0, dp(2f))
+            tag = "banner_ad_container"
+        }
+        bannerSlot.addView(
+            bannerAdContainer,
+            FrameLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(1f) }
+        )
+
+        tabBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(p.bgAlt, 22f, 1f, p.divider)
+            elevation = dp(8f).toFloat()
+            clipToOutline = true
+            setPadding(dp(6f), dp(6f), dp(6f), dp(6f))
+            tag = "tab_bar"
+        }
+        root.addView(tabBar, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val tabDefs = listOf(
+            Triple(R.string.tab_rank, "tab_rank", TAB_RANK),
+            Triple(R.string.tab_compare, "tab_compare", TAB_COMPARE),
+            Triple(R.string.tab_genre, "tab_genre", TAB_GENRE),
+            Triple(R.string.tab_settings, "tab_settings", TAB_SETTINGS),
+        )
+        tabViews.clear()
+        for ((labelRes, tag, index) in tabDefs) {
+            val tv = TextView(this).apply {
+                text = getString(labelRes)
+                gravity = Gravity.CENTER
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                includeFontPadding = false
+                isClickable = true
+                isFocusable = true
+                this.tag = tag
+                minimumHeight = dp(52f)
+                setOnClickListener { selectTab(index) }
+            }
+            tabBar.addView(tv, LinearLayout.LayoutParams(0, dp(52f), 1f))
+            tabViews.add(tv)
+        }
+        return root
+    }
+
+    companion object {
+        const val TAB_RANK = 0
+        const val TAB_COMPARE = 1
+        const val TAB_GENRE = 2
+        const val TAB_SETTINGS = 3
+
+        const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
+        const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+    }
+}

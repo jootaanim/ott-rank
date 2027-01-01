@@ -1,0 +1,60 @@
+# 초간단OTT시청률 (Simple OTT Rank)
+
+넷플릭스·디즈니+·티빙·웨이브·쿠팡플레이·왓챠·Prime Video·Apple TV+·HBO Max의
+**국가별(10개국) · OTT별 · 장르별 인기 순위**를 **30분마다** 갱신해 보여 주는 안드로이드 앱입니다.
+
+- 패키지명: `com.jootaanim.ottrank` · 버전 `1.0.0` (`versionCode 1`)
+- 화면: ① 실시간 순위(현재·1일·1주·1달·1년 / 국가·OTT·장르 필터 / 작품 상세) ② OTT 비교 ③ 장르 트렌드 ④ 설정·정보
+- 언어: en(기본), ko, ja, zh-TW, es, pt-BR, de, fr, id, vi (그 외 언어는 영어 폴백)
+- 수익화: 무료 + Google AdMob 배너 광고 전용 (앱 내 결제 기능 없음)
+- 데이터: [JustWatch 공개 인기 순위](https://www.justwatch.com) + [Netflix 공식 Tudum Top 10](https://www.netflix.com/tudum/top10)
+
+## 정직한 데이터 기준
+
+OTT 플랫폼들은 30분 단위로 갱신되는 공식 **시청률(%)** 을 외부에 공개하지 않습니다.
+이 앱은 가짜 퍼센트를 만들지 않고 **인기 순위**와 **트렌드 지수**로 표시합니다.
+
+| 탭 | 내용 | 출처 |
+|---|---|---|
+| 현재 | 실시간 인기 순위(국가 × OTT × 장르) | JustWatch `popularTitles` |
+| 1일 | 24시간 스냅샷 누적 트렌드 지수 | JustWatch 스냅샷(30분마다) |
+| 1주 | 7일 누적 트렌드 지수 / **Netflix 공식 주간 Top 10** | JustWatch 스냅샷 / Netflix Tudum |
+| 1달 | 30일 누적 트렌드 지수 / **Netflix 공식 4주 누적** | JustWatch 스냅샷 / Netflix Tudum |
+| 1년 | 365일 누적 트렌드 지수 / **Netflix 공식 52주 누적** | JustWatch 스냅샷 / Netflix Tudum |
+
+- OTT=Netflix + 장르=전체 + 1주/1달/1년 조합이면 Netflix 공식 Tudum Top 10(주간 조회수·시청시간·국가별 Top 10)을 보여 줍니다.
+- 누적 스냅샷이 아직 부족한 기간은 **"수집 N일차 — 누적 중 (n/N일)"** 안내를 함께 표시합니다.
+
+## 수집기 (`tools/collect.py`)
+
+```
+python3 tools/test_collect.py        # 단위 테스트 11개
+python3 tools/collect.py             # 1회 수집 (Netflix TSV 는 하루 1회만 내려받아 캐시)
+python3 tools/collect.py --force-netflix
+```
+
+- `docs/data/rankings.json` — 앱이 30분마다 내려받는 최신 데이터(약 1.1 MB, gzip 183 KB)
+- `docs/data/history/daily/YYYY-MM-DD.json` — 하루 단위 누적 스냅샷(30분 실행마다 갱신)
+- `docs/data/history/last_run.json` — 직전 실행 순위(▲/▼/NEW 변동 계산)
+- `docs/data/netflix_official.json` — Netflix Tudum 최신 주간 파싱 캐시(하루 1회 갱신)
+- `app/src/main/assets/seed_rankings.json` — 오프라인 초기 데이터(최신 rankings.json 사본)
+
+### 수집 범위
+
+- **국가(10)**: KR · US · JP · GB · DE · FR · BR · TW · ID · CA
+  - JustWatch 베트남(VN)은 주요 OTT 패키지가 없어(6개 소규모 패키지뿐) 캐나다(CA)로 대체했습니다.
+- **OTT(9)**: Netflix(`nfx`), Disney+(`dnp`), TVING(`tvk`), wavve(`wav`), Coupang Play(`cou`), Watcha(`wac`), Prime Video(`prv`/`amp`), Apple TV+(`atp`), HBO Max(`mxx`/`mxu`)
+  - 나라마다 JustWatch 가 실제로 제공하는 패키지만 수집합니다(예: TVING·wavve·Coupang Play·Watcha 는 한국 / HBO Max 는 한국 제외 등).
+- **장르(12)**: 드라마(`drm`) · 액션·어드벤처(`act`) · 코미디(`cmy`) · 미스터리·스릴러(`trl`) · 로맨스(`rma`) · SF(`scf`) · 애니메이션(`ani`) · 다큐멘터리(`doc`) · 범죄(`crm`) · 판타지(`fnt`) · 리얼리티(`rly`) · 역사(`hst`)
+  - 앱의 장르 필터에는 '전체 · 영화 · 시리즈'도 포함됩니다.
+
+## GitHub Actions
+
+- `.github/workflows/android.yml` — debug·release 단위/Robolectric 테스트 + APK/AAB 빌드
+- `.github/workflows/collect.yml` — 30분마다(`*/30 * * * *`) 수집 → `docs/data`·seed 커밋. `workflow_dispatch` 로 cron-job.org 에서 불러도 됩니다.
+
+## 개인정보 · 문의
+
+- 개인정보처리방침: https://jootaanim.github.io/ott-rank/privacy-policy.html
+- 문의: 운영자 psdus · psdus0331@gmail.com · https://jootaanim.github.io/ott-rank/contact.html
+- 앱은 회원가입·계정이 없고, 기본 국가 설정과 데이터 캐시만 기기 안에 저장합니다.
