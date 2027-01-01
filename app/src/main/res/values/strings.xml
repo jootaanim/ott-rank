@@ -5,7 +5,7 @@
     <string name="contact_page_url" translatable="false">https://jootaanim.github.io/ott-rank/contact.html</string>
     <string name="data_url" translatable="false">https://jootaanim.github.io/ott-rank/data/rankings.json</string>
     <string name="admob_banner_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
-    <string name="app_version_label" translatable="false">v1.0.0</string>
+    <string name="app_version_label" translatable="false">v1.0.1</string>
     <string name="operator_name" translatable="false">psdus</string>
     <string name="contact_email" translatable="false">psdus0331@gmail.com</string>
     <string name="app_package" translatable="false">com.jootaanim.ottrank</string>
@@ -50,6 +50,9 @@
     <string name="badge_new">NEW</string>
     <string name="note_partial">Day %1$d of collection — accumulating (%2$d of %3$d days)</string>
     <string name="note_netflix_week">Official Netflix Top 10 · week of %1$s</string>
+    <string name="period_banner_title">Day %1$d of collection · Accumulating (%2$d/%3$d days)</string>
+    <string name="period_banner_body">Period data is still building up, so different periods may look similar. Compare real 1-week, 1-month and 1-year rankings in the official Netflix Top 10.</string>
+    <string name="period_banner_cta">View official Netflix</string>
     <string name="note_basis">OTTs don’t publish live ratings (%), so we show popularity ranks and a trend score.</string>
     <string name="label_trend_score">Trend score</string>
     <string name="label_views">Weekly views</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 日本語 -->
 <resources>
-    <string name="app_name">かんたんOTT視聴率</string>
+    <string name="app_name">かんたんOTT人気ランキング</string>
     <string name="tab_rank">ランキング</string>
     <string name="tab_compare">OTT比較</string>
     <string name="tab_genre">ジャンル</string>
@@ -42,6 +42,9 @@
     <string name="badge_new">NEW</string>
     <string name="note_partial">収集%1$d日目 — %2$d/%3$d日分を蓄積中</string>
     <string name="note_netflix_week">Netflix公式 Top 10・%1$s週</string>
+    <string name="period_banner_title">収集%1$d日目・データ蓄積中（%2$d/%3$d日）</string>
+    <string name="period_banner_body">期間データを蓄積中のため、他の期間と似て見えることがあります。実際の1週間・1か月・1年の比較はNetflix公式 Top 10ですぐに確認できます。</string>
+    <string name="period_banner_cta">Netflix公式を見る</string>
     <string name="note_basis">OTTはリアルタイム視聴率(%)を公開していないため、人気順位とトレンド指数で表示します。</string>
     <string name="label_trend_score">トレンド指数</string>
     <string name="label_views">週間再生数</string>

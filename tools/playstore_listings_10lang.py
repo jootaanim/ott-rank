@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""초간단OTT시청률 Google Play 스토어 등록 문구 10개 언어 생성.
+"""초간단OTT인기순위 Google Play 스토어 등록 문구 10개 언어 생성.
 
 실행: python3 tools/playstore_listings_10lang.py
 출력: /workspace/downloads/ott-rank-store-v1.0.0/playstore_listings_10lang.{json,md}
@@ -8,15 +8,15 @@
 import json
 import os
 
-OUT_DIR = "/workspace/downloads/ott-rank-store-v1.0.0"
+OUT_DIR = "/workspace/downloads/ott-rank-store-v1.0.1"
 PKG = "com.jootaanim.ottrank"
 
 LISTINGS = [
     {
         "lang": "ko", "locale": "ko-KR",
-        "title": "초간단OTT시청률 — OTT 인기 순위",
+        "title": "초간단OTT인기순위 — OTT 순위 한눈에",
         "short": "넷플릭스·디즈니+·티빙 등 OTT 인기 순위, 국가별·장르별로 30분마다 갱신.",
-        "full": """OTT에서 지금 뭐가 인기일까요? 초간단OTT시청률이 한눈에 보여 드립니다.
+        "full": """OTT에서 지금 뭐가 인기일까요? 초간단OTT인기순위가 한눈에 보여 드립니다.
 
 넷플릭스, 디즈니+, 티빙, 웨이브, 쿠팡플레이, 왓챠, Prime Video, Apple TV+, HBO Max의 인기 순위를 국가별·OTT별·장르별로 30분마다 새로 불러옵니다.
 
@@ -76,9 +76,9 @@ Privacy policy: https://jootaanim.github.io/ott-rank/privacy-policy.html
     },
     {
         "lang": "ja", "locale": "ja-JP",
-        "title": "かんたんOTT視聴率 — OTT人気ランキング",
+        "title": "かんたんOTT人気ランキング — OTT人気順位",
         "short": "OTT人気順位を国別・ジャンル別に30分ごとに更新。",
-        "full": """いまOTTで何が人気？「かんたんOTT視聴率」がひと目でわかります。
+        "full": """いまOTTで何が人気？「かんたんOTT人気ランキング」がひと目でわかります。
 
 Netflix、Disney+、TVING、wavve、Coupang Play、Watcha、Prime Video、Apple TV+、HBO Max の人気順位を、国別・OTT別・ジャンル別に30分ごとに更新します。
 
@@ -107,9 +107,9 @@ OTT各社は30分ごとに更新される公式視聴率(%)を公開していま
     },
     {
         "lang": "zh-TW", "locale": "zh-TW",
-        "title": "簡易OTT收視排行 — OTT人氣榜",
+        "title": "簡易OTT人氣排行 — OTT人氣榜",
         "short": "OTT 人氣排行依國家與類型每 30 分鐘更新。",
-        "full": """現在 OTT 上什麼最紅？「簡易OTT收視排行」一眼看清楚。
+        "full": """現在 OTT 上什麼最紅？「簡易OTT人氣排行」一眼看清楚。
 
 Netflix、Disney+、TVING、wavve、Coupang Play、Watcha、Prime Video、Apple TV+、HBO Max 的人氣排行，依國家、OTT、類型每 30 分鐘更新。
 
@@ -340,7 +340,7 @@ def main():
     with open(os.path.join(OUT_DIR, "playstore_listings_10lang.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     with open(os.path.join(OUT_DIR, "playstore_listings_10lang.md"), "w", encoding="utf-8") as f:
-        f.write("# 초간단OTT시청률 — Google Play 스토어 등록 문구 (10개 언어)\n\n")
+        f.write("# 초간단OTT인기순위 — Google Play 스토어 등록 문구 (10개 언어)\n\n")
         f.write(f"패키지: `{PKG}` · 버전 1.0.0\n\n")
         for r in out:
             f.write(f"## {r['lang']} ({r['locale']})\n\n")

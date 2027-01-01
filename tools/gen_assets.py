@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""초간단OTT시청률 런처 아이콘·스토어 아이콘 생성 (PIL).
+"""초간단OTT인기순위 런처 아이콘·스토어 아이콘 생성 (PIL).
 
 아이콘 원본: downloads/ott-rank-icons-v2/05-blue-tv-chart-crown.png
 (블루 3D 타일 + TV 상승 차트 + 골드 왕관 — 사용자가 고른 5번 시안)

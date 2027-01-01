@@ -146,6 +146,70 @@ internal fun MainActivity.filterRow(showPlatform: Boolean = true, showGenre: Boo
     return row
 }
 
+/**
+ * 눈에 띄는 기간 누적 안내 배너 — 연한 블루(#EEF4FF) 라운드 카드 + 정보 아이콘.
+ *  제목: 수집 N일차 · 데이터 누적 중 (n/M일)
+ *  본문: 아직 기간 데이터가 쌓이는 중이라 … Netflix 공식 Top 10 에서 바로 볼 수 있어요.
+ *  원탭 버튼: Netflix 공식 보기 → OTT=Netflix · 장르=전체(1일이면 1주)로 즉시 전환.
+ */
+internal fun MainActivity.periodAccumBanner(result: RankResult): View {
+    val p = palette()
+    val box = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(p.bannerBg, 16f, 1f, p.bannerStroke)
+        setPadding(dp(14f), dp(13f), dp(14f), dp(13f))
+        tag = "period_banner"
+    }
+    val head = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    val icon = TextView(this).apply {
+        text = "i"
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        setTextColor(0xFFFFFFFF.toInt())
+        typeface = boldTypeface()
+        includeFontPadding = false
+        background = circleDrawable(p.accent)
+        tag = "period_banner_icon"
+    }
+    head.addView(icon, LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { rightMargin = dp(7f) })
+    head.addView(
+        styledText(
+            getString(R.string.period_banner_title, data.collectDay, result.samples, result.days),
+            13.5f, p.accent, bold = true
+        ).apply {
+            setLineSpacing(0f, 1.1f)
+            tag = "period_banner_title"
+        },
+        LinearLayout.LayoutParams(0, WRAP, 1f),
+    )
+    box.addView(head, matchWrap())
+    box.addView(
+        styledText(getString(R.string.period_banner_body), 12.5f, p.textSecondary).apply {
+            setLineSpacing(0f, 1.3f)
+            setPadding(0, dp(7f), 0, 0)
+            tag = "period_banner_body"
+        },
+        matchWrap(),
+    )
+    val cta = pillButton(
+        text = getString(R.string.period_banner_cta),
+        textColor = p.onAccent,
+        bg = p.accent,
+        tag = "period_banner_cta",
+        heightDp = 46f,
+        radiusDp = 12f,
+        sizeSp = 14f,
+        hPadDp = 12f,
+        rippleColor = 0x33FFFFFF,
+    )
+    cta.setOnClickListener { showNetflixOfficial() }
+    box.addView(cta, LinearLayout.LayoutParams(MATCH, dp(46f)).apply { topMargin = dp(12f) })
+    return box
+}
+
 /** 안내 카드(누적 중 · Netflix 공식 · 기준 안내) */
 internal fun MainActivity.noteCard(text: String, tagName: String = "period_note", accent: Boolean = true): View {
     val p = palette()

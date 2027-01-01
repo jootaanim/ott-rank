@@ -176,7 +176,8 @@ object RankingParser {
                                     year = 0,
                                     type = type,
                                     genres = emptyList(),
-                                    poster = "",
+                                    // Netflix 공식 Top 10 항목에도 JustWatch 에서 매칭한 포스터 URL이 들어온다.
+                                    poster = o.optString("poster", ""),
                                     desc = "",
                                     rank = o.optInt("rank", i + 1),
                                     platforms = listOf("nfx"),
@@ -375,6 +376,27 @@ object RankEngine {
             samples = meta?.samples ?: 0,
             days = meta?.days ?: 0,
         )
+    }
+
+    /** 기간 누적 안내 배너를 띄우는 기간(현재 제외). */
+    val ACCUMULATING_PERIODS = listOf(P_1D, P_7D, P_30D, P_365D)
+
+    /** OTT=Netflix · 장르=전체 · 1주/1달/1년 — Netflix 공식 Top 10 을 보여 주는 조합. */
+    fun isNetflixOfficialCombo(platform: String, genre: String, period: String): Boolean =
+        platform == PLATFORM_NETFLIX && genre == GENRE_ALL &&
+            (period == P_7D || period == P_30D || period == P_365D)
+
+    /**
+     * 기간 누적 안내 배너 표시 여부.
+     *  - 기간이 1일·1주·1달·1년 중 하나이고
+     *  - 화면에 보여 주는 목록이 아직 쌓이는 중(partial)인 JustWatch 누적 목록일 때만 true.
+     *  - Netflix 공식 Top 10(SRC_NF) 조합은 공식 데이터라 partial=false 이고,
+     *    혹시 partial 값이 와도 공식 목록이면 배너를 숨긴다.
+     */
+    fun showAccumulatingBanner(period: String, result: RankResult): Boolean {
+        if (!ACCUMULATING_PERIODS.contains(period)) return false
+        if (result.sourceKind == TitleItem.SRC_NF) return false
+        return result.partial
     }
 
     /** 상세 화면용 — OTT별 목록에는 줄거리가 없으므로 전체 목록의 같은 작품에서 보강한다. */

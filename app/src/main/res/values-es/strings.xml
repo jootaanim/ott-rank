@@ -42,6 +42,9 @@
     <string name="badge_new">NUEVO</string>
     <string name="note_partial">Día %1$d de recogida: acumulando (%2$d de %3$d días)</string>
     <string name="note_netflix_week">Top 10 oficial de Netflix · semana del %1$s</string>
+    <string name="period_banner_title">Día %1$d de recogida · Acumulando (%2$d/%3$d días)</string>
+    <string name="period_banner_body">Los datos del periodo aún se están acumulando, así que distintos periodos pueden verse parecidos. Compara 1 semana, 1 mes y 1 año reales en el Top 10 oficial de Netflix.</string>
+    <string name="period_banner_cta">Ver Netflix oficial</string>
     <string name="note_basis">Las OTT no publican audiencias (%) en vivo; mostramos ranking de popularidad e índice de tendencia.</string>
     <string name="label_trend_score">Índice de tendencia</string>
     <string name="label_views">Reproducciones semanales</string>

@@ -104,13 +104,10 @@ internal fun MainActivity.buildRankScreen(): View {
             noteCard(getString(R.string.note_netflix_week, week), tagName = "period_note"),
             bottomDp = 10f,
         )
-    } else if (period != RankEngine.P_NOW && result.partial) {
+    } else if (RankEngine.showAccumulatingBanner(period, result)) {
         addBlock(
             col,
-            noteCard(
-                getString(R.string.note_partial, data.collectDay, result.samples, result.days),
-                tagName = "period_note",
-            ),
+            periodAccumBanner(result),
             bottomDp = 10f,
         )
     }

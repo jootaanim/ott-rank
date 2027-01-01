@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-초간단OTT시청률 — 30분 주기 데이터 수집기
+초간단OTT인기순위 — 30분 주기 데이터 수집기
 
 정직한 무료 데이터 소스만 사용한다.
   1) JustWatch 공개 GraphQL API (https://apis.justwatch.com/graphql)
@@ -46,6 +46,10 @@ JW_URL = "https://apis.justwatch.com/graphql"
 NF_GLOBAL_URL = "https://www.netflix.com/tudum/top10/data/all-weeks-global.tsv"
 NF_COUNTRIES_URL = "https://www.netflix.com/tudum/top10/data/all-weeks-countries.tsv"
 UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+
+# JustWatch 포스터 프로필 — s332(약 48KB, 고해상도) · s166(약 16KB, 축소본). 둘 다 image/jpeg 200 확인.
+POSTER_SIZE = "s332"
+POSTER_EXT = "jpg"
 
 KST = dt.timezone(dt.timedelta(hours=9))
 
@@ -136,6 +140,20 @@ query($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilt
 
 JW_QUERY_PACKAGES = "query($c:Country!){packages(country:$c,platform:WEB){shortName clearName technicalName}}"
 
+# Netflix 공식 Top 10 제목 → 포스터 매칭용 JustWatch 제목 검색(영어 제목 + Netflix 패키지 필터).
+# language=en 으로 물으면 한국·일본 작품도 Tudum 과 같은 영어 제목으로 돌아온다(실측 확인).
+JW_QUERY_SEARCH = """
+query($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter) {
+  popularTitles(country: $country, first: $first, filter: $filter) {
+    edges { node {
+      objectId objectType
+      content(country: $country, language: $language) { title originalReleaseYear posterUrl }
+      offers(country: $country, platform: WEB) { package { shortName } }
+    } }
+  }
+}
+"""
+
 
 # ───────────────────────────── HTTP ─────────────────────────────
 
@@ -169,20 +187,46 @@ def jw_query(query: str, variables: dict, retries: int = 3) -> dict:
             return body["data"]
         except Exception as exc:  # noqa: BLE001
             last = exc
-            time.sleep(1.2 * (attempt + 1))
+            # 429(Too Many Requests)는 더 길게 쉬었다가 다시 시도한다.
+            wait = 12.0 * (attempt + 1) if "429" in str(exc) else 1.2 * (attempt + 1)
+            time.sleep(wait)
     raise RuntimeError(f"JustWatch query failed: {last}")
 
 
 # ───────────────────────────── 정규화 도우미 ─────────────────────────────
 
 def resolve_poster(template: str | None) -> str:
-    """JustWatch 포스터 템플릿(/poster/123/{profile}/slug.{format}) → 실제 이미지 URL."""
+    """JustWatch 포스터 템플릿(/poster/123/{profile}/slug.{format}) → 실제 이미지 URL.
+
+    실측(2027-01-01): s332·s166 모두 HTTP 200 · Content-Type: image/jpeg (BitmapFactory 호환).
+    s222 는 400 이라 쓰지 않는다. """
     if not template:
         return ""
-    path = template.replace("{profile}", "s166").replace("{format}", "jpg")
+    path = template.replace("{profile}", POSTER_SIZE).replace("{format}", POSTER_EXT)
+    if path.startswith("//"):
+        return "https:" + path
     if path.startswith("/"):
         return "https://images.justwatch.com" + path
     return path
+
+
+def normalize_poster_url(url: str | None) -> str:
+    """어떤 형태의 JustWatch 포스터 URL 도 https 절대경로 · s332 · .jpg 로 보정한다."""
+    u = (url or "").strip()
+    if not u:
+        return ""
+    if u.startswith("//"):
+        u = "https:" + u
+    elif u.startswith("/"):
+        u = "https://images.justwatch.com" + u
+    if u.startswith("http://"):
+        u = "https://" + u[len("http://"):]
+    u = u.replace("{profile}", POSTER_SIZE).replace("{format}", POSTER_EXT)
+    u = u.replace("/s166/", "/" + POSTER_SIZE + "/")
+    lower = u.lower()
+    if lower.startswith("https://images.justwatch.com") and lower.endswith((".avif", ".webp", ".png")):
+        u = u[: u.rfind(".")] + ".jpg"
+    return u
 
 
 def clean_desc(text: str | None) -> str:
@@ -196,6 +240,174 @@ def norm_title(title: str) -> str:
     t = unicodedata.normalize("NFKC", title or "").lower()
     t = re.sub(r"[^a-z0-9가-힣]+", "", t)
     return t
+
+
+# ───────────────────────────── Netflix Top 10 포스터 매칭 ─────────────────────────────
+
+def build_poster_index(current: dict) -> dict:
+    """JustWatch 현재 수집분(current)에서 '정규화 제목 → 포스터' 색인을 만든다."""
+    index: dict[str, dict] = {}
+    for code, cdata in (current or {}).items():
+        for key, items in ((cdata or {}).get("lists") or {}).items():
+            for it in items or []:
+                poster = normalize_poster_url(it.get("poster"))
+                t = norm_title(it.get("title") or "")
+                if not poster or not t:
+                    continue
+                rec = index.get(t)
+                if rec is None:
+                    rec = {"poster": poster, "type": it.get("type", ""), "nfx": False, "overall": False, "count": 0}
+                    index[t] = rec
+                rec["count"] += 1
+                if key == "all":
+                    rec["overall"] = True
+                if key == "nfx" or "nfx" in (it.get("platforms") or []):
+                    rec["nfx"] = True
+    return index
+
+
+def lookup_poster_in_index(index: dict, title: str) -> str:
+    """1순위 매칭 — 이미 수집한 JustWatch 작품에서 정규화 제목이 같은 포스터."""
+    rec = index.get(norm_title(title))
+    return rec["poster"] if rec else ""
+
+
+def search_jw_poster(title: str, country: str = "US", sleep_s: float = 1.0) -> dict | None:
+    """2순위 매칭 — JustWatch GraphQL 제목 검색(영어 제목 + Netflix 패키지 필터).
+
+    Tudum 의 영어 제목과 후보의 영어 제목이 정규화 기준으로 정확히 같을 때만 채택한다
+    (동명의 다른 작품 포스터를 잘못 붙이지 않기 위해).
+    검색 자체가 실패(429·네트워크)하면 None 을 돌려줘 '찾음 없음' 캐시를 남기지 않는다."""
+    try:
+        data = jw_query(
+            JW_QUERY_SEARCH,
+            {
+                "country": country,
+                "language": "en",
+                "first": 5,
+                "filter": {"searchQuery": title, "packages": ["nfx"]},
+            },
+            retries=1,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"  ! poster search failed {country}/{title}: {exc}", file=sys.stderr)
+        return None
+    finally:
+        if sleep_s:
+            time.sleep(sleep_s)
+    want = norm_title(title)
+    best = None
+    best_score = None
+    for edge in ((data.get("popularTitles") or {}).get("edges")) or []:
+        node = edge.get("node") or {}
+        content = node.get("content") or {}
+        cand_title = content.get("title") or ""
+        poster = normalize_poster_url(content.get("posterUrl"))
+        if not poster or norm_title(cand_title) != want:
+            continue
+        pkgs = {(o.get("package") or {}).get("shortName") for o in (node.get("offers") or [])}
+        is_nfx = bool(pkgs & {"nfx", "nfa"})
+        typ = "S" if node.get("objectType") == "SHOW" else "M"
+        score = (1 if is_nfx else 0, 1 if typ else 0)
+        if best_score is None or score > best_score:
+            best_score = score
+            best = {"poster": poster, "matchedTitle": cand_title, "type": typ, "year": content.get("originalReleaseYear") or 0}
+    return best or {}
+
+
+def enrich_netflix_posters(
+    netflix: dict | None,
+    current: dict,
+    cache: dict,
+    kst_date: str,
+    search_fn=None,
+    sleep_s: float = 1.0,
+    allow_search: bool = True,
+    deadline: float | None = None,
+    on_update=None,
+) -> dict:
+    """Netflix 공식 Top 10(국가별 주·월·연 + 글로벌 주간)에 포스터 URL 을 채운다.
+
+      1순위: current(JustWatch 수집분)에서 정규화 제목 일치.
+      2순위: JustWatch 제목 검색(해당 국가 → 없으면 US → GB) + 결과를 poster_cache 에 저장.
+    deadline(monotonic)을 넘기면 남은 검색은 다음 실행으로 미룬다(빈 캐시를 남기지 않는다).
+    """
+    stats = {"items": 0, "direct": 0, "cache": 0, "searched": 0, "missing": 0, "filled": 0, "deferred": 0}
+    if not netflix:
+        return stats
+    if search_fn is None:
+        search_fn = search_jw_poster
+    index = build_poster_index(current)
+    entries = cache.setdefault("entries", {})
+
+    def find(title: str, country: str) -> str:
+        stats["items"] += 1
+        direct = lookup_poster_in_index(index, title)
+        if direct:
+            stats["direct"] += 1
+            stats["filled"] += 1
+            return direct
+        key = f"{country}|{norm_title(title)}"
+        ent = entries.get(key) or {}
+        if ent.get("poster"):
+            stats["cache"] += 1
+            stats["filled"] += 1
+            return ent["poster"]
+        if not allow_search or ent.get("at") == kst_date:
+            # 오늘 이미 찾지 못한 제목은 같은 날 반복 요청하지 않는다.
+            stats["missing"] += 1
+            return ""
+        if deadline is not None and time.monotonic() >= deadline:
+            stats["deferred"] += 1
+            return ""
+        result: dict = {}
+        failed = False
+        for try_country in [country] + [c for c in ("US", "GB") if c != country]:
+            r = search_fn(title, try_country, sleep_s=sleep_s)
+            if r is None:
+                failed = True
+                continue
+            result = r
+            if result.get("poster"):
+                break
+        if failed and not result.get("poster"):
+            # 검색 실패(429 등)는 '찾지 못함'으로 캐시하지 않고 다음 실행에서 다시 시도한다.
+            stats["deferred"] += 1
+            return ""
+        poster = normalize_poster_url(result.get("poster"))
+        entries[key] = {
+            "poster": poster,
+            "title": result.get("matchedTitle", ""),
+            "at": kst_date,
+        }
+        stats["searched"] += 1
+        if poster:
+            stats["filled"] += 1
+        else:
+            stats["missing"] += 1
+        if on_update is not None:
+            on_update()
+        return poster
+
+    for code, charts in (netflix.get("countries") or {}).items():
+        for chart in ("week", "month", "year"):
+            for it in charts.get(chart) or []:
+                if it.get("poster"):
+                    stats["filled"] += 1
+                    stats["items"] += 1
+                    continue
+                poster = find(it.get("title") or "", code)
+                if poster:
+                    it["poster"] = poster
+    for it in netflix.get("globalWeekly") or []:
+        if it.get("poster"):
+            stats["filled"] += 1
+            stats["items"] += 1
+            continue
+        poster = find(it.get("title") or "", "US")
+        if poster:
+            it["poster"] = poster
+    return stats
 
 
 def title_type(object_type: str) -> str:
@@ -597,7 +809,7 @@ def build_rankings(current: dict, periods: dict, period_meta: dict, netflix: dic
     updated_kst = updated_at.astimezone(KST)
     data = {
         "schema": 1,
-        "appVersion": "1.0.0",
+        "appVersion": "1.0.1",
         "updatedAt": updated_at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "updatedAtKst": updated_kst.strftime("%Y-%m-%d %H:%M"),
         "intervalMinutes": 30,
@@ -622,10 +834,13 @@ def build_rankings(current: dict, periods: dict, period_meta: dict, netflix: dic
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="초간단OTT시청률 수집기")
+    ap = argparse.ArgumentParser(description="초간단OTT인기순위 수집기")
     ap.add_argument("--out", default=str(ROOT / "docs" / "data"))
     ap.add_argument("--seed-out", default=str(ROOT / "app" / "src" / "main" / "assets" / "seed_rankings.json"))
     ap.add_argument("--netflix-cache", default=str(ROOT / "docs" / "data" / "netflix_official.json"))
+    ap.add_argument("--poster-cache", default=str(ROOT / "docs" / "data" / "poster_cache.json"))
+    ap.add_argument("--skip-poster-search", action="store_true", help="Netflix 포스터의 JustWatch 제목 검색을 생길 때만 끈다(테스트용)")
+    ap.add_argument("--poster-time-budget", type=float, default=0.0, help="Netflix 포스터 제목 검색에 쓸 시간 상한(초, 0=무제한). 넘으면 캐시를 저장하고 다음 실행으로 미룬다.")
     ap.add_argument("--force-netflix", action="store_true")
     ap.add_argument("--skip-netflix", action="store_true")
     ap.add_argument("--now", default="", help="테스트용 고정 시각 (ISO, 예 2027-01-01T03:30:00Z)")
@@ -688,6 +903,7 @@ def main(argv=None) -> int:
 
     # Netflix 공식 Top 10 — 하루 1회 갱신(캐시), --force-netflix 로 강제
     netflix = None
+    netflix_fetched_date = None
     cache_path = Path(args.netflix_cache)
     if not args.skip_netflix:
         cached = None
@@ -699,6 +915,7 @@ def main(argv=None) -> int:
         fresh_today = cached is not None and cached.get("fetchedDate") == kst_date
         if cached is not None and fresh_today and not args.force_netflix:
             netflix = cached.get("data")
+            netflix_fetched_date = cached.get("fetchedDate") or kst_date
             print(f"[collect] netflix: using today's cache (week {netflix.get('latestWeek')})")
         else:
             try:
@@ -707,6 +924,7 @@ def main(argv=None) -> int:
                 c_tsv = http_get_text(NF_COUNTRIES_URL)
                 netflix = build_netflix_official(g_tsv, c_tsv, [c["code"] for c in COUNTRIES])
                 netflix["fetchedDate"] = kst_date
+                netflix_fetched_date = kst_date
                 cache_path.write_text(json.dumps({"fetchedDate": kst_date, "data": netflix}, ensure_ascii=False), encoding="utf-8")
                 print(f"[collect] netflix: week {netflix['latestWeek']}, countries {len(netflix['countries'])}")
 
@@ -715,12 +933,53 @@ def main(argv=None) -> int:
                 print(f"  ! Netflix TSV 실패: {exc}", file=sys.stderr)
                 if cached is not None:
                     netflix = cached.get("data")
+                    netflix_fetched_date = cached.get("fetchedDate") or kst_date
                     print("  ~ 이전 캐시를 유지합니다")
     if netflix is None and cache_path.is_file():
         try:
-            netflix = json.loads(cache_path.read_text(encoding="utf-8")).get("data")
+            cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            netflix = cached.get("data")
+            netflix_fetched_date = cached.get("fetchedDate") or kst_date
         except Exception:  # noqa: BLE001
             netflix = None
+
+    # Netflix 공식 Top 10 포스터 매칭 — Tudum TSV 에는 포스터가 없다.
+    #  ① 이미 수집한 JustWatch current 에서 정규화 제목 일치 ② 미매칭은 JustWatch 제목 검색(캐시).
+    if netflix is not None:
+        poster_cache_path = Path(args.poster_cache)
+        poster_cache = {"version": 1, "entries": {}}
+        if poster_cache_path.is_file():
+            try:
+                poster_cache = json.loads(poster_cache_path.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                poster_cache = {"version": 1, "entries": {}}
+        def _save_poster_cache() -> None:
+            try:
+                poster_cache_path.parent.mkdir(parents=True, exist_ok=True)
+                poster_cache_path.write_text(
+                    json.dumps(poster_cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+                )
+            except Exception as exc:  # noqa: BLE001
+                print(f"  ! 포스터 캐시 저장 실패: {exc}", file=sys.stderr)
+
+        deadline = (time.monotonic() + args.poster_time_budget) if args.poster_time_budget > 0 else None
+        stats = enrich_netflix_posters(
+            netflix, current, poster_cache, kst_date,
+            allow_search=not args.skip_poster_search,
+            deadline=deadline,
+            on_update=_save_poster_cache,
+        )
+        print(f"[collect] netflix posters: {stats}")
+        try:
+            _save_poster_cache()
+            # 캐시에도 포스터가 채워진 데이터를 되돌려 둔다(다음 실행에서 재검색 없이 재사용).
+            if cache_path.parent.is_dir():
+                cache_path.write_text(
+                    json.dumps({"fetchedDate": netflix_fetched_date or kst_date, "data": netflix}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+        except Exception as exc:  # noqa: BLE001
+            print(f"  ! 포스터 캐시 저장 실패: {exc}", file=sys.stderr)
 
     rankings = build_rankings(current, periods, period_meta, netflix, collect_day, now)
     out_dir.mkdir(parents=True, exist_ok=True)

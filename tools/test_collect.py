@@ -19,10 +19,32 @@ class HelperTest(unittest.TestCase):
     def test_resolve_poster(self):
         self.assertEqual(
             collect.resolve_poster("/poster/359544722/{profile}/the-90s-club.{format}"),
-            "https://images.justwatch.com/poster/359544722/s166/the-90s-club.jpg",
+            "https://images.justwatch.com/poster/359544722/s332/the-90s-club.jpg",
         )
         self.assertEqual(collect.resolve_poster(None), "")
         self.assertEqual(collect.resolve_poster(""), "")
+        # s222 는 400 이라 쓰지 않는다(s332·s166 모두 image/jpeg 200 실측)
+        self.assertNotIn("s222", collect.resolve_poster("/poster/1/{profile}/a.{format}"))
+
+    def test_normalize_poster_url(self):
+        self.assertEqual(
+            collect.normalize_poster_url("//images.justwatch.com/poster/1/{profile}/a.{format}"),
+            "https://images.justwatch.com/poster/1/s332/a.jpg",
+        )
+        self.assertEqual(
+            collect.normalize_poster_url("/poster/1/{profile}/a.{format}"),
+            "https://images.justwatch.com/poster/1/s332/a.jpg",
+        )
+        self.assertEqual(
+            collect.normalize_poster_url("http://images.justwatch.com/poster/1/s166/a.webp"),
+            "https://images.justwatch.com/poster/1/s332/a.jpg",
+        )
+        self.assertEqual(
+            collect.normalize_poster_url("https://images.justwatch.com/poster/1/s166/a.avif"),
+            "https://images.justwatch.com/poster/1/s332/a.jpg",
+        )
+        self.assertEqual(collect.normalize_poster_url(""), "")
+        self.assertEqual(collect.normalize_poster_url(None), "")
 
     def test_clean_desc_trims_and_flattens(self):
         self.assertEqual(collect.clean_desc("  hello \n  world  "), "hello world")
@@ -49,7 +71,7 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(item["genres"], ["drm", "crm"])
         self.assertEqual(item["rank"], 2)
         self.assertEqual(item["year"], 2016)
-        self.assertEqual(item["poster"], "https://images.justwatch.com/poster/251933459/s166/signal.jpg")
+        self.assertEqual(item["poster"], "https://images.justwatch.com/poster/251933459/s332/signal.jpg")
         self.assertEqual(collect.platforms_from_offers(node["offers"]), ["nfx", "prv"])
 
     def test_platform_mapping_covers_country_specific_codes(self):
@@ -181,15 +203,121 @@ class NetflixTest(unittest.TestCase):
         self.assertNotIn("FR", out["countries"])
 
 
+class PosterMatchTest(unittest.TestCase):
+    def _current(self):
+        return {
+            "KR": {"platforms": ["nfx"], "lists": {"all": [
+                {"id": "1", "title": "Good Partner", "type": "S", "poster": "https://images.justwatch.com/poster/356387758/s332/good-partner-2024.jpg", "platforms": ["nfx"], "rank": 1},
+                {"id": "2", "title": "Nine to Six", "type": "S", "poster": "https://images.justwatch.com/poster/356994699/s166/nine-to-six.jpg", "platforms": ["nfx"], "rank": 2},
+            ]}},
+            "US": {"platforms": ["nfx"], "lists": {"all": [
+                {"id": "3", "title": "Good Partner", "type": "S", "poster": "https://images.justwatch.com/poster/356387758/s332/good-partner-2024.jpg", "platforms": ["nfx"], "rank": 1},
+            ]}},
+        }
+
+    def test_build_poster_index_and_lookup_normalizes_title(self):
+        idx = collect.build_poster_index(self._current())
+        self.assertEqual(
+            collect.lookup_poster_in_index(idx, "good partner"),
+            "https://images.justwatch.com/poster/356387758/s332/good-partner-2024.jpg",
+        )
+        # s166 으로 들어 있어도 s332 로 정규화된다
+        self.assertEqual(
+            collect.lookup_poster_in_index(idx, "Nine to Six"),
+            "https://images.justwatch.com/poster/356994699/s332/nine-to-six.jpg",
+        )
+        self.assertEqual(collect.lookup_poster_in_index(idx, "없는 제목"), "")
+
+    def test_enrich_netflix_posters_direct_match_cache_and_search_fallback(self):
+        netflix = {
+            "latestWeek": "2026-12-27",
+            "globalWeekly": [{"rank": 1, "title": "Good Partner", "type": "TV"}],
+            "countries": {
+                "KR": {
+                    "week": [
+                        {"rank": 1, "title": "Good Partner", "type": "TV"},
+                        {"rank": 2, "title": "Mission: Cross 2", "type": "Films"},
+                        {"rank": 3, "title": "Unknown Film", "type": "Films"},
+                    ],
+                    "month": [{"rank": 1, "title": "Mission: Cross 2", "type": "Films"}],
+                    "year": [{"rank": 1, "title": "Good Partner", "type": "TV"}],
+                }
+            },
+        }
+        calls = []
+
+        def fake_search(title, country="US", sleep_s=0.0):
+            calls.append((title, country))
+            if title == "Mission: Cross 2":
+                return {"poster": "/poster/358086200/{profile}/keuroseu-2-2026.{format}", "matchedTitle": "Mission: Cross 2"}
+            return {}
+
+        cache = {"version": 1, "entries": {}}
+        stats = collect.enrich_netflix_posters(netflix, self._current(), cache, "2027-01-01", search_fn=fake_search, sleep_s=0.0)
+        kr = netflix["countries"]["KR"]
+        # 1순위: JustWatch current 정규화 제목 일치
+        self.assertEqual(kr["week"][0]["poster"], "https://images.justwatch.com/poster/356387758/s332/good-partner-2024.jpg")
+        # 2순위: JustWatch 제목 검색 → s332 .jpg 로 정규화
+        self.assertEqual(kr["week"][1]["poster"], "https://images.justwatch.com/poster/358086200/s332/keuroseu-2-2026.jpg")
+        # 같은 제목이 월간에도 채워진다(검색은 한 번만)
+        self.assertEqual(kr["month"][0]["poster"], "https://images.justwatch.com/poster/358086200/s332/keuroseu-2-2026.jpg")
+        # 미매칭은 비워 두고, 같은 날 반복 검색하지 않는다
+        self.assertNotIn("poster", kr["week"][2])
+        self.assertEqual([c for c in calls if c[0] == "Mission: Cross 2"], [("Mission: Cross 2", "KR")])
+        self.assertIn("KR|missioncross2", cache["entries"])
+        self.assertEqual(cache["entries"]["KR|missioncross2"]["at"], "2027-01-01")
+        # 글로벌 주간도 매칭된다
+        self.assertEqual(netflix["globalWeekly"][0]["poster"], "https://images.justwatch.com/poster/356387758/s332/good-partner-2024.jpg")
+        self.assertGreaterEqual(stats["filled"], 4)
+
+        # 두 번째 실행(같은 날): 캐시 히트 — 미매칭 제목은 재검색하지 않는다(calls 증가 없음)
+        before = len(calls)
+        cache2 = {"version": 1, "entries": dict(cache["entries"])}
+        netflix2 = {
+            "globalWeekly": [],
+            "countries": {"KR": {"week": [{"rank": 1, "title": "Mission: Cross 2"}, {"rank": 2, "title": "Unknown Film"}], "month": [], "year": []}},
+        }
+        collect.enrich_netflix_posters(netflix2, {}, cache2, "2027-01-01", search_fn=fake_search, sleep_s=0.0)
+        self.assertEqual(len(calls), before)
+        self.assertEqual(netflix2["countries"]["KR"]["week"][0]["poster"], "https://images.justwatch.com/poster/358086200/s332/keuroseu-2-2026.jpg")
+
+    def test_enrich_netflix_posters_falls_back_to_us_when_country_search_misses(self):
+        netflix = {"globalWeekly": [], "countries": {"JP": {"week": [{"rank": 1, "title": "Hope", "type": "Films"}], "month": [], "year": []}}}
+        tried = []
+
+        def fake_search(title, country="US", sleep_s=0.0):
+            tried.append(country)
+            if country == "US":
+                return {"poster": "https://images.justwatch.com/poster/347716279/s332/hope-2026.jpg", "matchedTitle": "Hope"}
+            return {}
+
+        collect.enrich_netflix_posters(netflix, {}, {"entries": {}}, "2027-01-01", search_fn=fake_search, sleep_s=0.0)
+        self.assertEqual(tried[:2], ["JP", "US"])
+        self.assertEqual(netflix["countries"]["JP"]["week"][0]["poster"], "https://images.justwatch.com/poster/347716279/s332/hope-2026.jpg")
+
+    def test_search_jw_poster_accepts_only_exact_english_title(self):
+        fake = {"popularTitles": {"edges": [
+            {"node": {"objectType": "SHOW", "content": {"title": "Hope Again", "posterUrl": "/poster/1/{profile}/hope-again.{format}"}, "offers": [{"package": {"shortName": "nfx"}}]}},
+            {"node": {"objectType": "MOVIE", "content": {"title": "Hope", "posterUrl": "/poster/2/{profile}/hope.{format}"}, "offers": [{"package": {"shortName": "nfx"}}]}},
+        ]}}
+        with mock.patch.object(collect, "jw_query", return_value=fake):
+            res = collect.search_jw_poster("Hope", "KR", sleep_s=0.0)
+        self.assertEqual(res["poster"], "https://images.justwatch.com/poster/2/s332/hope.jpg")
+        self.assertEqual(res["matchedTitle"], "Hope")
+        self.assertEqual(res["type"], "M")
+        with mock.patch.object(collect, "jw_query", return_value=fake):
+            self.assertEqual(collect.search_jw_poster("Unknown", "KR", sleep_s=0.0), {})
+
+
 class EndToEndTest(unittest.TestCase):
     def test_main_runs_offline_with_mocked_network(self):
         def fake_fetch(country, sleep_s=0.0):
             code = country["code"]
             items = []
-            for i, t in enumerate([f"{code} Show One", f"{code} Show Two"], start=1):
+            for i, t in enumerate([f"{code} Show One", f"{code} Show Two", "Big Film"], start=1):
                 items.append({
-                    "id": f"{code}{i}", "title": t, "year": 2026, "type": "S", "genres": ["drm"],
-                    "poster": "p", "desc": "d", "rank": i, "platforms": ["nfx"], "delta": 0, "isNew": False,
+                    "id": f"{code}B" if t == "Big Film" else f"{code}{i}", "title": t, "year": 2026, "type": "S", "genres": ["drm"],
+                    "poster": "https://images.justwatch.com/poster/1/s332/p.jpg", "desc": "d", "rank": i, "platforms": ["nfx"], "delta": 0, "isNew": False,
                 })
             return {"platforms": ["nfx"], "lists": {"all": items, "nfx": items}}
 
@@ -197,10 +325,12 @@ class EndToEndTest(unittest.TestCase):
             out_dir = Path(td) / "data"
             seed = Path(td) / "seed.json"
             cache = Path(td) / "netflix_official.json"
+            poster_cache = Path(td) / "poster_cache.json"
             with mock.patch.object(collect, "fetch_country", side_effect=fake_fetch), \
                  mock.patch.object(collect, "http_get_text", side_effect=[NetflixTest.GLOBAL, NetflixTest.COUNTRIES]):
                 rc = collect.main(["--out", str(out_dir), "--seed-out", str(seed),
-                                   "--netflix-cache", str(cache), "--force-netflix"])
+                                   "--netflix-cache", str(cache), "--poster-cache", str(poster_cache),
+                                   "--skip-poster-search", "--force-netflix"])
             self.assertEqual(rc, 0)
             data = json.loads((out_dir / "rankings.json").read_text(encoding="utf-8"))
             self.assertEqual(data["schema"], 1)
@@ -209,6 +339,11 @@ class EndToEndTest(unittest.TestCase):
             self.assertEqual(data["current"]["KR"]["lists"]["nfx"][0]["title"], "KR Show One")
             self.assertEqual(data["periodMeta"]["7d"]["partial"], True)
             self.assertEqual(data["netflix"]["latestWeek"], "2026-12-27")
+            # Netflix Top 10 포스터가 JustWatch 수집분에서 매칭되어 채워진다
+            kr_week = data["netflix"]["countries"]["KR"]["week"]
+            big = [x for x in kr_week if x["title"] == "Big Film"][0]
+            self.assertEqual(big["poster"], "https://images.justwatch.com/poster/1/s332/p.jpg")
+            self.assertTrue(poster_cache.is_file())
             self.assertEqual(seed.read_text(encoding="utf-8"), (out_dir / "rankings.json").read_text(encoding="utf-8"))
             self.assertTrue((out_dir / "history" / "daily").is_dir())
             self.assertTrue((out_dir / "history" / "last_run.json").is_file())
@@ -227,7 +362,8 @@ class EndToEndTest(unittest.TestCase):
 
             with mock.patch.object(collect, "fetch_country", side_effect=fake_fetch2):
                 rc2 = collect.main(["--out", str(out_dir), "--seed-out", str(seed),
-                                    "--netflix-cache", str(cache), "--skip-netflix",
+                                    "--netflix-cache", str(cache), "--poster-cache", str(poster_cache),
+                                    "--skip-poster-search", "--skip-netflix",
                                     "--now", "2027-01-01T04:30:00Z"])
             self.assertEqual(rc2, 0)
             data2 = json.loads((out_dir / "rankings.json").read_text(encoding="utf-8"))

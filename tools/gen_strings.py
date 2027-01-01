@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""초간단OTT시청률 문자열 리소스 10개 언어 생성기.
+"""초간단OTT인기순위 문자열 리소스 10개 언어 생성기.
 
 기본(values/, 영어) + values-ko / ja / zh-rTW / es / pt-rBR / de / fr / in / vi.
 실행: python3 tools/gen_strings.py
@@ -16,7 +16,7 @@ ADMOB_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/6300978111"
 PRIVACY_URL = "https://jootaanim.github.io/ott-rank/privacy-policy.html"
 CONTACT_URL = "https://jootaanim.github.io/ott-rank/contact.html"
 DATA_URL = "https://jootaanim.github.io/ott-rank/data/rankings.json"
-VERSION_LABEL = "v1.0.0"
+VERSION_LABEL = "v1.0.1"
 
 LANGS = [
     ("values", 0),          # en (default)
@@ -55,7 +55,7 @@ def k(key, *tr):
 
 # ── 앱 · 탭 ──
 k("app_name",
-  "Simple OTT Rank", "초간단OTT시청률", "かんたんOTT視聴率", "簡易OTT收視排行",
+  "Simple OTT Rank", "초간단OTT인기순위", "かんたんOTT人気ランキング", "簡易OTT人氣排行",
   "Ranking OTT Simple", "Ranking OTT Simples", "Einfaches OTT-Ranking", "Classement OTT Simple",
   "Peringkat OTT Sederhana", "Bảng Xếp Hạng OTT Đơn Giản")
 k("tab_rank", "Rank", "실시간 순위", "ランキング", "即時排行", "Ranking", "Ranking", "Rangliste", "Classement", "Peringkat", "Xếp hạng")
@@ -113,6 +113,21 @@ k("note_partial", "Day %1$d of collection — accumulating (%2$d of %3$d days)",
 k("note_netflix_week", "Official Netflix Top 10 · week of %1$s", "Netflix 공식 Top 10 · %1$s 주", "Netflix公式 Top 10・%1$s週", "Netflix 官方 Top 10・%1$s 週",
   "Top 10 oficial de Netflix · semana del %1$s", "Top 10 oficial da Netflix · semana de %1$s", "Offizielle Netflix Top 10 · Woche vom %1$s",
   "Top 10 officiel Netflix · semaine du %1$s", "Top 10 resmi Netflix · pekan %1$s", "Top 10 chính thức của Netflix · tuần %1$s")
+k("period_banner_title", "Day %1$d of collection · Accumulating (%2$d/%3$d days)", "수집 %1$d일차 · 데이터 누적 중 (%2$d/%3$d일)", "収集%1$d日目・データ蓄積中（%2$d/%3$d日）", "收集第 %1$d 天・資料累積中（%2$d/%3$d 天）",
+  "Día %1$d de recogida · Acumulando (%2$d/%3$d días)", "Dia %1$d de coleta · Acumulando (%2$d/%3$d dias)", "Sammeltag %1$d · Daten werden gesammelt (%2$d/%3$d Tage)",
+  "Jour %1$d de collecte · Cumul en cours (%2$d/%3$d jours)", "Hari ke-%1$d · Data terkumpul (%2$d/%3$d hari)", "Ngày thu thập thứ %1$d · Đang tích lũy dữ liệu (%2$d/%3$d ngày)")
+k("period_banner_body", "Period data is still building up, so different periods may look similar. Compare real 1-week, 1-month and 1-year rankings in the official Netflix Top 10.",
+  "아직 기간 데이터가 쌓이는 중이라 다른 기간과 비슷하게 보일 수 있어요. 실제 1주·1달·1년 비교는 Netflix 공식 Top 10에서 바로 볼 수 있어요.",
+  "期間データを蓄積中のため、他の期間と似て見えることがあります。実際の1週間・1か月・1年の比較はNetflix公式 Top 10ですぐに確認できます。",
+  "期間資料仍在累積中，不同期間看起來可能相似。實際的 1 週、1 個月、1 年比較可直接在 Netflix 官方 Top 10 查看。",
+  "Los datos del periodo aún se están acumulando, así que distintos periodos pueden verse parecidos. Compara 1 semana, 1 mes y 1 año reales en el Top 10 oficial de Netflix.",
+  "Os dados do período ainda estão sendo acumulados, então períodos diferentes podem parecer iguais. Compare 1 semana, 1 mês e 1 ano reais no Top 10 oficial da Netflix.",
+  "Die Zeitraumdaten werden noch gesammelt, daher können verschiedene Zeiträume ähnlich aussehen. Echte 1-Woche-, 1-Monat- und 1-Jahr-Rankings gibt es direkt in den offiziellen Netflix Top 10.",
+  "Les données de période sont encore en cours d’accumulation, différents périodes peuvent donc se ressembler. Comparez les vraies tendances 1 semaine, 1 mois et 1 an dans le Top 10 officiel Netflix.",
+  "Data periode masih dikumpulkan, jadi periode berbeda bisa terlihat mirip. Bandingkan 1 minggu, 1 bulan, dan 1 tahun sebenarnya di Top 10 resmi Netflix.",
+  "Dữ liệu theo kỳ vẫn đang được tích lũy nên các kỳ khác nhau có thể trông giống nhau. So sánh 1 tuần, 1 tháng, 1 năm thực tế ngay trong Top 10 chính thức của Netflix.")
+k("period_banner_cta", "View official Netflix", "Netflix 공식 보기", "Netflix公式を見る", "查看 Netflix 官方",
+  "Ver Netflix oficial", "Ver Netflix oficial", "Offizielles Netflix ansehen", "Voir le Netflix officiel", "Lihat Netflix resmi", "Xem Netflix chính thức")
 k("note_basis", "OTTs don’t publish live ratings (%), so we show popularity ranks and a trend score.", "OTT는 실시간 시청률(%)을 공개하지 않아 인기 순위와 트렌드 지수로 보여 드려요.", "OTTはリアルタイム視聴率(%)を公開していないため、人気順位とトレンド指数で表示します。", "OTT 並未公開即時收視率（%），因此以人氣排行與趨勢指數呈現。",
   "Las OTT no publican audiencias (%) en vivo; mostramos ranking de popularidad e índice de tendencia.", "As OTTs não divulgam audiência (%) ao vivo; mostramos ranking de popularidade e índice de tendência.", "OTTs veröffentlichen keine Live-Einschaltquoten (%); wir zeigen Beliebtheitsrang und Trend-Index.",
   "Les OTT ne publient pas d’audience (%) en direct ; nous affichons un classement de popularité et un indice de tendance.", "OTT tidak merilis rating (%) langsung; kami menampilkan peringkat popularitas dan indeks tren.", "Các OTT không công bố tỷ suất xem (%) trực tiếp; chúng tôi hiển thị xếp hạng phổ biến và chỉ số xu hướng.")

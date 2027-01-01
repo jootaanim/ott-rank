@@ -26,9 +26,9 @@ class BrandingAndLocaleTest {
 
     private val expectedNames = mapOf(
         "en" to "Simple OTT Rank",
-        "ko" to "초간단OTT시청률",
-        "ja" to "かんたんOTT視聴率",
-        "zh-TW" to "簡易OTT收視排行",
+        "ko" to "초간단OTT인기순위",
+        "ja" to "かんたんOTT人気ランキング",
+        "zh-TW" to "簡易OTT人氣排行",
         "es" to "Ranking OTT Simple",
         "pt-BR" to "Ranking OTT Simples",
         "de" to "Einfaches OTT-Ranking",
@@ -100,7 +100,7 @@ class BrandingAndLocaleTest {
                 if (containsBanned(f.readText(Charsets.UTF_8))) hits.add(f.path)
             }
         }
-        val storeDir = File("/workspace/downloads/ott-rank-store-v1.0.0")
+        val storeDir = File("/workspace/downloads/ott-rank-store-v1.0.1")
         val extras = listOf(
             File(root, "docs/index.html"), File(root, "docs/contact.html"),
             File(root, "docs/privacy-policy.html"), File(root, "README.md"),
@@ -134,6 +134,7 @@ class BrandingAndLocaleTest {
                 R.string.genre_ani, R.string.genre_doc, R.string.genre_crm, R.string.genre_fnt,
                 R.string.genre_rly, R.string.genre_hst, R.string.type_movie, R.string.type_series,
                 R.string.badge_new, R.string.note_partial, R.string.note_netflix_week, R.string.note_basis,
+                R.string.period_banner_title, R.string.period_banner_body, R.string.period_banner_cta,
                 R.string.label_trend_score, R.string.label_views, R.string.label_hours,
                 R.string.label_weeks_top10, R.string.label_source, R.string.source_justwatch,
                 R.string.source_netflix, R.string.compare_platform_title, R.string.compare_country_title,
@@ -155,7 +156,7 @@ class BrandingAndLocaleTest {
             )) {
                 assertTrue("non-blank $tag ${c.getString(id)}", c.getString(id).isNotBlank())
             }
-            assertEquals("v1.0.0", c.getString(R.string.app_version_label))
+            assertEquals("v1.0.1", c.getString(R.string.app_version_label))
             assertEquals("psdus", c.getString(R.string.operator_name))
             assertEquals("psdus0331@gmail.com", c.getString(R.string.contact_email))
             assertEquals("com.jootaanim.ottrank", c.getString(R.string.app_package))
@@ -165,7 +166,11 @@ class BrandingAndLocaleTest {
             if (tag != "en") {
                 assertFalse("tab_settings translated $tag", c.getString(R.string.tab_settings) == "Settings")
                 assertFalse("period_now translated $tag", c.getString(R.string.period_now) == "Now")
+                assertFalse("period_banner_cta translated $tag", c.getString(R.string.period_banner_cta) == "View official Netflix")
             }
+            // 앱 이름에 '시청률(Ratings)' 대신 '인기순위(Rank/Popularity)' 의미를 쓴다
+            val name = c.getString(R.string.app_name)
+            assertFalse("app_name ratings wording $tag", name.contains("시청률") || name.contains("視聴率") || name.contains("收視"))
         }
     }
 
@@ -249,7 +254,7 @@ class BrandingAndLocaleTest {
         val act = launchMain()
         val texts = ArrayList<String>()
         collectTexts(act.window.decorView, texts)
-        assertTrue(texts.contains("かんたんOTT視聴率"))
+        assertTrue(texts.contains("かんたんOTT人気ランキング"))
         assertTrue(texts.contains("ランキング"))
         assertTrue(texts.contains("OTT比較"))
         assertTrue(texts.contains("設定"))
@@ -298,6 +303,79 @@ class BrandingAndLocaleTest {
             assertTrue(c.getString(R.string.updated_at, "2027-01-01 12:30").isNotBlank())
             assertEquals(10, locales.size)
         }
+    }
+
+    @Test
+    fun periodBannerStrings_translatedInAllTenLocales() {
+        for (tag in locales) {
+            val c = localized(tag)
+            val title = c.getString(R.string.period_banner_title, 1, 1, 7)
+            assertTrue("$tag title=$title", title.contains("1") && title.contains("7"))
+            val body = c.getString(R.string.period_banner_body)
+            assertTrue("$tag body", body.contains("Netflix"))
+            val cta = c.getString(R.string.period_banner_cta)
+            assertTrue("$tag cta", cta.isNotBlank() && cta.contains("Netflix"))
+            if (tag == "ko") {
+                assertEquals("수집 1일차 · 데이터 누적 중 (1/7일)", title)
+                assertEquals(
+                    "아직 기간 데이터가 쌓이는 중이라 다른 기간과 비슷하게 보일 수 있어요. 실제 1주·1달·1년 비교는 Netflix 공식 Top 10에서 바로 볼 수 있어요.",
+                    body,
+                )
+                assertEquals("Netflix 공식 보기", cta)
+            }
+        }
+    }
+
+    // ───────────── 앱 이름 변경: 초간단OTT인기순위 · 옛 이름 잔존 0건 ─────────────
+
+    @Test
+    fun oldAppName_zeroInResourcesSourceDocsAndStoreTexts() {
+        val olds = listOf("초간단OTT시청률", "かんたんOTT視聴率", "簡易OTT收視排行")
+        val hits = ArrayList<String>()
+        fun scan(file: File) {
+            if (!file.isFile) return
+            val t = file.readText(Charsets.UTF_8)
+            for (o in olds) if (t.contains(o)) hits.add("${file.path}: $o")
+        }
+        resDir().walkTopDown().filter { it.isFile && it.extension == "xml" }.forEach { scan(it) }
+        val mainJava = File(projectRoot(), "app/src/main/java")
+        mainJava.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "java") }.forEach { scan(it) }
+        val root = projectRoot()
+        val storeDir = File("/workspace/downloads/ott-rank-store-v1.0.1")
+        for (f in listOf(
+            File(root, "docs/index.html"), File(root, "docs/contact.html"),
+            File(root, "docs/privacy-policy.html"), File(root, "README.md"),
+            File(storeDir, "playstore_listings_10lang.json"),
+            File(storeDir, "playstore_listings_10lang.md"),
+            File(storeDir, "NOTES.md"),
+        )) scan(f)
+        assertTrue("옛 앱 이름 잔존: $hits", hits.isEmpty())
+        assertEquals("초간단OTT인기순위", localized("ko").getString(R.string.app_name))
+        // 한국어 문서·문구에 새 이름이 반영되어 있다
+        assertTrue(File(root, "docs/index.html").readText(Charsets.UTF_8).contains("초간단OTT인기순위"))
+        assertTrue(File(root, "README.md").readText(Charsets.UTF_8).contains("초간단OTT인기순위"))
+    }
+
+    @Test
+    fun posterUrlHelpers_areConsistentForAllPostersInRankingData() {
+        val data = seedData()
+        val jw = ArrayList<TitleItem>()
+        for (lists in data.current.values) {
+            val all = lists["all"]
+            if (all != null) jw.addAll(all)
+        }
+        assertTrue(jw.isNotEmpty())
+        assertTrue("JustWatch 포스터는 https 절대 URL", jw.all { it.poster.startsWith("https://images.justwatch.com/poster/") })
+        assertTrue("JustWatch 포스터는 .jpg", jw.all { it.poster.endsWith(".jpg") })
+        // Netflix 공식 Top 10 항목에도 포스터 URL 이 채워져 있다
+        val nfItems = ArrayList<TitleItem>()
+        for (charts in data.netflix!!.countries.values) {
+            for (key in listOf("week", "month", "year")) nfItems.addAll(charts[key] ?: emptyList())
+        }
+        assertTrue(nfItems.isNotEmpty())
+        val withPoster = nfItems.count { it.poster.isNotBlank() }
+        assertTrue("Netflix Top 10 포스터 채움 $withPoster/${nfItems.size}", withPoster >= nfItems.size * 9 / 10)
+        assertTrue(nfItems.filter { it.poster.isNotBlank() }.all { it.poster.startsWith("https://images.justwatch.com/poster/") && it.poster.endsWith(".jpg") })
     }
 
     // ───────────── 인앱 결제·광고 제거 0건 · 개인 정보 0건 ─────────────

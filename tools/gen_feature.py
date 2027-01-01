@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""초간단OTT시청률 Play 스토어 피처 그래픽 (1024×500) 생성.
+"""초간단OTT인기순위 Play 스토어 피처 그래픽 (1024×500) 생성.
 
 왼쪽: 앱 아이콘 + 이름 + 한 줄 소개 + 기능 태그
 오른쪽: 실제 앱 화면 스크린샷(01_home_light.png)을 휴대폰 목업 안에 넣어 보여 준다.
@@ -9,10 +9,10 @@ import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STORE = "/workspace/downloads/ott-rank-store-v1.0.0"
+STORE = "/workspace/downloads/ott-rank-store-v1.0.1"
 OUT = os.path.join(STORE, "feature-graphic-1024x500.png")
 ICON = os.path.join(STORE, "icon-512.png")
-SHOT = os.path.join(STORE, "screenshots", "01_home_light.png")
+SHOT = "/workspace/downloads/ott-rank-v1.0.1/screenshots/01_home_light.png"
 FONT = "/workspace/tools/fonts/NotoSansCJKkr-Regular.ttf"
 W, H = 1024, 500
 
@@ -64,7 +64,7 @@ def main():
     img.paste(icon, (58, 46), mask)
     d = ImageDraw.Draw(img)
 
-    text(d, (58, 162), "초간단OTT시청률", 58, (11, 18, 32), bold=2)
+    text(d, (58, 162), "초간단OTT인기순위", 58, (11, 18, 32), bold=2)
     text(d, (62, 244), "OTT별·국가별·장르별 인기 순위\n30분마다 갱신 · 현재·1일·1주·1달·1년", 24, (68, 80, 95), bold=1, spacing=10)
 
     # 기능 태그

@@ -40,12 +40,10 @@ internal fun MainActivity.buildGenreScreen(): View {
         RankResult(base, TitleItem.SRC_JW, meta?.partial ?: true, meta?.samples ?: 0, meta?.days ?: 0)
     } else res0
 
-    if (period != RankEngine.P_NOW && res.partial) {
-        addBlock(
-            col,
-            noteCard(getString(R.string.note_partial, data.collectDay, res.samples, res.days), tagName = "period_note"),
-            bottomDp = 10f,
-        )
+    // 장르 트렌드는 Netflix 공식 Top 10 에 장르 정보가 없어 JustWatch 누적 목록으로 계산하므로,
+    // 그 목록이 아직 쌓이는 중이면(partial) 홈 탭과 같은 누적 안내 배너를 보여 준다.
+    if (RankEngine.showAccumulatingBanner(period, res)) {
+        addBlock(col, periodAccumBanner(res), bottomDp = 10f)
     }
 
     val items = res.items

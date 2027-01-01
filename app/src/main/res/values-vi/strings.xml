@@ -42,6 +42,9 @@
     <string name="badge_new">MỚI</string>
     <string name="note_partial">Ngày thứ %1$d — đang tích lũy (%2$d/%3$d ngày)</string>
     <string name="note_netflix_week">Top 10 chính thức của Netflix · tuần %1$s</string>
+    <string name="period_banner_title">Ngày thu thập thứ %1$d · Đang tích lũy dữ liệu (%2$d/%3$d ngày)</string>
+    <string name="period_banner_body">Dữ liệu theo kỳ vẫn đang được tích lũy nên các kỳ khác nhau có thể trông giống nhau. So sánh 1 tuần, 1 tháng, 1 năm thực tế ngay trong Top 10 chính thức của Netflix.</string>
+    <string name="period_banner_cta">Xem Netflix chính thức</string>
     <string name="note_basis">Các OTT không công bố tỷ suất xem (%) trực tiếp; chúng tôi hiển thị xếp hạng phổ biến và chỉ số xu hướng.</string>
     <string name="label_trend_score">Chỉ số xu hướng</string>
     <string name="label_views">Lượt xem tuần</string>

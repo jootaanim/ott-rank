@@ -42,6 +42,9 @@
     <string name="badge_new">BARU</string>
     <string name="note_partial">Hari ke-%1$d — mengumpulkan (%2$d dari %3$d hari)</string>
     <string name="note_netflix_week">Top 10 resmi Netflix · pekan %1$s</string>
+    <string name="period_banner_title">Hari ke-%1$d · Data terkumpul (%2$d/%3$d hari)</string>
+    <string name="period_banner_body">Data periode masih dikumpulkan, jadi periode berbeda bisa terlihat mirip. Bandingkan 1 minggu, 1 bulan, dan 1 tahun sebenarnya di Top 10 resmi Netflix.</string>
+    <string name="period_banner_cta">Lihat Netflix resmi</string>
     <string name="note_basis">OTT tidak merilis rating (%) langsung; kami menampilkan peringkat popularitas dan indeks tren.</string>
     <string name="label_trend_score">Indeks tren</string>
     <string name="label_views">Tayangan mingguan</string>

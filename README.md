@@ -1,9 +1,9 @@
-# 초간단OTT시청률 (Simple OTT Rank)
+# 초간단OTT인기순위 (Simple OTT Rank)
 
 넷플릭스·디즈니+·티빙·웨이브·쿠팡플레이·왓챠·Prime Video·Apple TV+·HBO Max의
 **국가별(10개국) · OTT별 · 장르별 인기 순위**를 **30분마다** 갱신해 보여 주는 안드로이드 앱입니다.
 
-- 패키지명: `com.jootaanim.ottrank` · 버전 `1.0.0` (`versionCode 1`)
+- 패키지명: `com.jootaanim.ottrank` · 버전 `1.0.1` (`versionCode 2`)
 - 화면: ① 실시간 순위(현재·1일·1주·1달·1년 / 국가·OTT·장르 필터 / 작품 상세) ② OTT 비교 ③ 장르 트렌드 ④ 설정·정보
 - 언어: en(기본), ko, ja, zh-TW, es, pt-BR, de, fr, id, vi (그 외 언어는 영어 폴백)
 - 수익화: 무료 + Google AdMob 배너 광고 전용 (앱 내 결제 기능 없음)
@@ -23,7 +23,8 @@ OTT 플랫폼들은 30분 단위로 갱신되는 공식 **시청률(%)** 을 외
 | 1년 | 365일 누적 트렌드 지수 / **Netflix 공식 52주 누적** | JustWatch 스냅샷 / Netflix Tudum |
 
 - OTT=Netflix + 장르=전체 + 1주/1달/1년 조합이면 Netflix 공식 Tudum Top 10(주간 조회수·시청시간·국가별 Top 10)을 보여 줍니다.
-- 누적 스냅샷이 아직 부족한 기간은 **"수집 N일차 — 누적 중 (n/N일)"** 안내를 함께 표시합니다.
+- 누적 스냅샷이 아직 부족한 기간에는 눈에 띄는 연한 블루 배너(**"수집 N일차 · 데이터 누적 중 (n/M일)"**)와 원탭 **`Netflix 공식 보기`** 버튼을 함께 표시합니다(Netflix 공식 Top 10 조합에서는 배너 대신 공식 주간 안내만 보입니다).
+- Netflix 공식 Top 10 항목에도 JustWatch 에서 매칭한 포스터 URL(`poster`)을 채워 보여 줍니다(`s332/*.jpg` · HTTP 200 image/jpeg).
 
 ## 수집기 (`tools/collect.py`)
 
@@ -37,6 +38,7 @@ python3 tools/collect.py --force-netflix
 - `docs/data/history/daily/YYYY-MM-DD.json` — 하루 단위 누적 스냅샷(30분 실행마다 갱신)
 - `docs/data/history/last_run.json` — 직전 실행 순위(▲/▼/NEW 변동 계산)
 - `docs/data/netflix_official.json` — Netflix Tudum 최신 주간 파싱 캐시(하루 1회 갱신)
+- `docs/data/poster_cache.json` — Netflix Top 10 제목 → JustWatch 포스터 매칭 검색 캐시
 - `app/src/main/assets/seed_rankings.json` — 오프라인 초기 데이터(최신 rankings.json 사본)
 
 ### 수집 범위

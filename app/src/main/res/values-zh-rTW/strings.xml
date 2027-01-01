@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 繁體中文（台灣） -->
 <resources>
-    <string name="app_name">簡易OTT收視排行</string>
+    <string name="app_name">簡易OTT人氣排行</string>
     <string name="tab_rank">即時排行</string>
     <string name="tab_compare">OTT比較</string>
     <string name="tab_genre">類型趨勢</string>
@@ -42,6 +42,9 @@
     <string name="badge_new">NEW</string>
     <string name="note_partial">收集第 %1$d 天 — 累積中（%2$d/%3$d 天）</string>
     <string name="note_netflix_week">Netflix 官方 Top 10・%1$s 週</string>
+    <string name="period_banner_title">收集第 %1$d 天・資料累積中（%2$d/%3$d 天）</string>
+    <string name="period_banner_body">期間資料仍在累積中，不同期間看起來可能相似。實際的 1 週、1 個月、1 年比較可直接在 Netflix 官方 Top 10 查看。</string>
+    <string name="period_banner_cta">查看 Netflix 官方</string>
     <string name="note_basis">OTT 並未公開即時收視率（%），因此以人氣排行與趨勢指數呈現。</string>
     <string name="label_trend_score">趨勢指數</string>
     <string name="label_views">週觀看次數</string>

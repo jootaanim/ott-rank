@@ -208,6 +208,22 @@ class MainActivity : AppCompatActivity() {
         render()
     }
 
+    /**
+     * 누적 안내 배너의 'Netflix 공식 보기' 원탭 동작 —
+     * 즉시 OTT=Netflix · 장르=전체로 바꾸고(기간이 1일이면 1주로), 실시간 순위 탭에서
+     * 실제 Netflix 공식 Top 10(주간/4주/52주)을 보여 준다.
+     */
+    internal fun showNetflixOfficial() {
+        val avail = RankEngine.availablePlatforms(data, country).map { it.id }
+        platform = if (avail.contains(RankEngine.PLATFORM_NETFLIX)) RankEngine.PLATFORM_NETFLIX else RankEngine.PLATFORM_ALL
+        genre = RankEngine.GENRE_ALL
+        if (period == RankEngine.P_1D) period = RankEngine.P_7D
+        sheetKind = null
+        sheetItem = null
+        tab = TAB_RANK
+        render()
+    }
+
     // ───────────────────────── 데이터 갱신 ─────────────────────────
 
     internal fun refresh(silent: Boolean = false) {

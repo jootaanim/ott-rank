@@ -213,4 +213,90 @@ class ModelTest {
         }
         assertTrue(threw)
     }
+
+    @Test
+    fun accumulatingBanner_shownOnlyForPartialNonOfficialLists() {
+        // 1주 · 전체 OTT → JustWatch 누적(partial) → 배너 표시
+        val weekAll = RankEngine.listFor(data, "KR", "all", "all", "7d")
+        assertTrue(weekAll.partial)
+        assertTrue(RankEngine.showAccumulatingBanner("7d", weekAll))
+        assertTrue(RankEngine.showAccumulatingBanner("30d", RankEngine.listFor(data, "KR", "all", "all", "30d")))
+        assertTrue(RankEngine.showAccumulatingBanner("365d", RankEngine.listFor(data, "KR", "all", "all", "365d")))
+
+        // '현재'는 배너 없음
+        val now = RankEngine.listFor(data, "KR", "all", "all", "now")
+        assertFalse(RankEngine.showAccumulatingBanner("now", now))
+
+        // Netflix 공식 Top 10 조합(넷플릭스 · 전체 · 1주/1달/1년) → 배너 숨김
+        for (p in listOf("7d", "30d", "365d")) {
+            val official = RankEngine.listFor(data, "KR", "nfx", "all", p)
+            assertEquals(TitleItem.SRC_NF, official.sourceKind)
+            assertFalse(official.partial)
+            assertFalse("공식 조합 $p", RankEngine.showAccumulatingBanner(p, official))
+        }
+        assertTrue(RankEngine.isNetflixOfficialCombo("nfx", "all", "7d"))
+        assertTrue(RankEngine.isNetflixOfficialCombo("nfx", "all", "30d"))
+        assertTrue(RankEngine.isNetflixOfficialCombo("nfx", "all", "365d"))
+        assertFalse(RankEngine.isNetflixOfficialCombo("nfx", "all", "1d"))
+        assertFalse(RankEngine.isNetflixOfficialCombo("nfx", "drm", "7d"))
+        assertFalse(RankEngine.isNetflixOfficialCombo("tvk", "all", "7d"))
+
+        // Netflix 라도 장르를 고르면 누적(JustWatch) → 배너 표시
+        val nfxDrama = RankEngine.listFor(data, "KR", "nfx", "drm", "7d")
+        assertEquals(TitleItem.SRC_JW, nfxDrama.sourceKind)
+        assertTrue(RankEngine.showAccumulatingBanner("7d", nfxDrama))
+        // 다른 OTT 는 공식 데이터가 없어 누적 목록 → 배너 표시
+        assertTrue(RankEngine.showAccumulatingBanner("7d", RankEngine.listFor(data, "KR", "tvk", "all", "7d")))
+
+        // 공식 목록이면 partial 값이 true 여도 배너를 숨긴다
+        val official = RankEngine.listFor(data, "KR", "nfx", "all", "7d")
+        assertFalse(RankEngine.showAccumulatingBanner("7d", official.copy(partial = true)))
+
+        // 1일: 현재 데이터는 1/1일 완료(partial=false)라 배너 없음 — partial 이면 표시
+        val day = RankEngine.listFor(data, "KR", "all", "all", "1d")
+        assertEquals(data.periodMeta["1d"]!!.partial, day.partial)
+        assertEquals(day.partial, RankEngine.showAccumulatingBanner("1d", day))
+        assertTrue(RankEngine.showAccumulatingBanner("1d", day.copy(partial = true)))
+    }
+
+    @Test
+    fun netflixOfficialItems_parsePosterUrlFromJson() {
+        val item = data.netflix!!.countries["KR"]!!["week"]!!.first()
+        assertTrue("Netflix 공식 Top 10 포스터: ${item.poster}", item.poster.startsWith("https://images.justwatch.com/poster/"))
+        assertTrue(item.poster.endsWith(".jpg"))
+        assertTrue(item.isNetflixOfficial)
+        // 월간·연간·전 국가 모두 포스터가 채워져 온다
+        val all = data.netflix!!.countries.values.flatMap { listOf(it["week"]!!, it["month"]!!, it["year"]!!).flatten() }
+        assertTrue("${all.count { it.poster.isNotBlank() }}/${all.size}", all.count { it.poster.isNotBlank() } >= all.size * 9 / 10)
+        // 포스터 URL 이 없거나 상대경로여도 파서는 비어 있지 않은 문자열을 보존한다
+        val parsed = RankingParser.parse(
+            """{"collectDay":1,"netflix":{"latestWeek":"2026-12-27","countries":{"KR":{"week":[{"rank":1,"title":"X","poster":"https://images.justwatch.com/poster/1/s332/x.jpg"}]}}}}"""
+        )
+        assertEquals("https://images.justwatch.com/poster/1/s332/x.jpg", parsed.netflix!!.countries["KR"]!!["week"]!!.first().poster)
+    }
+
+    @Test
+    fun posterLoader_normalizesPosterUrlsToCompatibleJpeg() {
+        assertEquals(
+            "https://images.justwatch.com/poster/359544722/s332/the-90s-club.jpg",
+            PosterLoader.normalizePosterUrl("/poster/359544722/{profile}/the-90s-club.{format}"),
+        )
+        assertEquals(
+            "https://images.justwatch.com/poster/359544722/s332/the-90s-club.jpg",
+            PosterLoader.normalizePosterUrl("//images.justwatch.com/poster/359544722/{profile}/the-90s-club.{format}"),
+        )
+        assertEquals(
+            "https://images.justwatch.com/poster/1/s332/a.jpg",
+            PosterLoader.normalizePosterUrl("http://images.justwatch.com/poster/1/s166/a.webp"),
+        )
+        assertEquals(
+            "https://images.justwatch.com/poster/1/s332/a.jpg",
+            PosterLoader.normalizePosterUrl("https://images.justwatch.com/poster/1/s166/a.avif"),
+        )
+        assertEquals("", PosterLoader.normalizePosterUrl(""))
+        assertEquals("", PosterLoader.normalizePosterUrl("   "))
+        // 실패 시 s166 축소본으로 한 번 더 시도한다
+        val cands = PosterLoader.posterCandidates("https://images.justwatch.com/poster/1/s332/a.jpg")
+        assertEquals(listOf("https://images.justwatch.com/poster/1/s332/a.jpg", "https://images.justwatch.com/poster/1/s166/a.jpg"), cands)
+    }
 }

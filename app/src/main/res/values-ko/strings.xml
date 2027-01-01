@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 한국어 -->
 <resources>
-    <string name="app_name">초간단OTT시청률</string>
+    <string name="app_name">초간단OTT인기순위</string>
     <string name="tab_rank">실시간 순위</string>
     <string name="tab_compare">OTT 비교</string>
     <string name="tab_genre">장르 트렌드</string>
@@ -42,6 +42,9 @@
     <string name="badge_new">NEW</string>
     <string name="note_partial">수집 %1$d일차 — %2$d/%3$d일 누적 중</string>
     <string name="note_netflix_week">Netflix 공식 Top 10 · %1$s 주</string>
+    <string name="period_banner_title">수집 %1$d일차 · 데이터 누적 중 (%2$d/%3$d일)</string>
+    <string name="period_banner_body">아직 기간 데이터가 쌓이는 중이라 다른 기간과 비슷하게 보일 수 있어요. 실제 1주·1달·1년 비교는 Netflix 공식 Top 10에서 바로 볼 수 있어요.</string>
+    <string name="period_banner_cta">Netflix 공식 보기</string>
     <string name="note_basis">OTT는 실시간 시청률(%)을 공개하지 않아 인기 순위와 트렌드 지수로 보여 드려요.</string>
     <string name="label_trend_score">트렌드 지수</string>
     <string name="label_views">주간 조회수</string>

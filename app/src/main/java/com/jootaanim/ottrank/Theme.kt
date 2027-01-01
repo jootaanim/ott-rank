@@ -1,7 +1,7 @@
 package com.jootaanim.ottrank
 
 /**
- * 초간단OTT시청률 팔레트 — 라이트 · 다크 2종(시스템 모드에 따른다).
+ * 초간단OTT인기순위 팔레트 — 라이트 · 다크 2종(시스템 모드에 따른다).
  * 깔끔한 모던 핀테크 스타일: 넓은 여백, 둥근 카드, 절제된 강조색.
  */
 data class ThemePalette(
@@ -16,6 +16,9 @@ data class ThemePalette(
     val accent: Int,
     val accentSoft: Int,
     val onAccent: Int,
+    /** 기간 누적 안내 배너 배경(#EEF4FF 계열)과 옅은 테두리. */
+    val bannerBg: Int,
+    val bannerStroke: Int,
     val divider: Int,
     val chipBg: Int,
     val ripple: Int,
@@ -40,6 +43,8 @@ object AppThemes {
         accent = 0xFF1F6FEB.toInt(),
         accentSoft = 0xFFE7F0FF.toInt(),
         onAccent = 0xFFFFFFFF.toInt(),
+        bannerBg = 0xFFEEF4FF.toInt(),
+        bannerStroke = 0xFFD3E2FF.toInt(),
         divider = 0xFFE3E8EE.toInt(),
         chipBg = 0xFFEDF1F6.toInt(),
         ripple = 0x141F6FEB,
@@ -63,6 +68,8 @@ object AppThemes {
         accent = 0xFF6AA6FF.toInt(),
         accentSoft = 0xFF1B2A44.toInt(),
         onAccent = 0xFF061124.toInt(),
+        bannerBg = 0xFF16263E.toInt(),
+        bannerStroke = 0xFF26405F.toInt(),
         divider = 0xFF2B3038.toInt(),
         chipBg = 0xFF262B33.toInt(),
         ripple = 0x22FFFFFF,

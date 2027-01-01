@@ -1,6 +1,7 @@
 package com.jootaanim.ottrank
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Looper
@@ -19,10 +20,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Robolectric API 35 · 1080×1920(360×640dp xxhdpi)에서 스토어용 스크린샷을 실제로 렌더해 PNG 로 저장한다.
- * 저장 위치: downloads/ott-rank-store-v1.0.0/screenshots/
- *  01_home_light.png · 02_home_netflix_week.png · 03_compare.png · 04_genre.png
- *  05_detail.png · 06_filter_country.png · 07_settings.png · 08_home_dark.png
+ * Robolectric API 35 · 1080×1920(360×640dp xxhdpi)에서 검수용 스크린샷을 실제로 렌더해 PNG 로 저장한다.
+ * 저장 위치: downloads/ott-rank-v1.0.1/screenshots/
+ *  01_home_light.png · 02_home_week_banner_light.png · 03_home_netflix_week_after_cta.png
+ *  04_compare.png · 05_genre_banner_light.png · 06_detail.png · 07_filter_country.png
+ *  08_settings.png · 09_filter_genre.png · 10_home_dark.png
+ *
+ * `SCREENSHOT_POSTER_DIR` 환경 변수가 있고 그 안에 `<posterId>.jpg` 파일이 있으면
+ * 실제로 내려받아 디코딩한 JustWatch 포스터를 썸네일에 그려 넣는다(없으면 색상+이니셜 썸네일).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ko-w360dp-h640dp-xxhdpi")
@@ -34,7 +39,7 @@ class ScreenshotRenderTest {
             val env = System.getenv("SCREENSHOT_OUT_DIR")
             val candidates = listOfNotNull(
                 env?.takeIf { it.isNotBlank() }?.let { File(it) },
-                File("/workspace/downloads/ott-rank-store-v1.0.0/screenshots")
+                File("/workspace/downloads/ott-rank-v1.0.1/screenshots")
                     .takeIf { File("/workspace/downloads").isDirectory },
                 File("build/screenshots"),
             )
@@ -47,11 +52,36 @@ class ScreenshotRenderTest {
     @Before
     fun setUp() {
         clearPrefs()
+        PosterLoader.clearCache()
+        installLocalPosterProvider()
     }
 
     @After
     fun tearDown() {
+        PosterLoader.testBitmapProvider = null
+        PosterLoader.clearCache()
         clearPrefs()
+    }
+
+    /** 로컬에 내려받아 둔 실제 포스터 JPEG 을 디코딩해 썸네일에 주입한다(검수용, 선택). */
+    private fun installLocalPosterProvider() {
+        val dir = System.getenv("SCREENSHOT_POSTER_DIR")?.takeIf { it.isNotBlank() }?.let { File(it) } ?: return
+        if (!dir.isDirectory) return
+        val pattern = Regex("/poster/(\\d+)/")
+        PosterLoader.testBitmapProvider = { url ->
+            val id = pattern.find(url)?.groupValues?.getOrNull(1) ?: ""
+            if (id.isEmpty()) {
+                null
+            } else {
+                val f = File(dir, "$id.jpg")
+                if (!f.isFile) {
+                    null
+                } else {
+                    val bytes = f.readBytes()
+                    runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+                }
+            }
+        }
     }
 
     private fun idle(rounds: Int = 3) {
@@ -93,44 +123,54 @@ class ScreenshotRenderTest {
         val act = launchMain()
         idle()
 
-        // 01 — 실시간 순위 홈(기간 칩 · 국가/OTT/장르 필터 · 순위 카드)
+        // 01 — 실시간 순위 홈(현재 · 기간 칩 · 국가/OTT/장르 필터 · 순위 카드)
         save(captureBitmap(act), "01_home_light.png")
 
-        // 02 — Netflix · 1주: 공식 Top 10 주간 목록
-        clickTag(act.window.decorView, "filter_platform")
-        clickTag(act.window.decorView, "opt_platform_nfx")
+        // 02 — 1주 · 전체 OTT: 눈에 띄는 기간 누적 안내 배너 + Netflix 공식 보기 버튼
         clickTag(act.window.decorView, "period_7d")
-        save(captureBitmap(act), "02_home_netflix_week.png")
+        assertTrue(findTag(act.window.decorView, "period_banner") != null)
+        save(captureBitmap(act), "02_home_week_banner_light.png")
+
+        // 03 — 'Netflix 공식 보기' 클릭 직후: OTT=Netflix · 전체 · 1주, 공식 Top 10 + 포스터(배너 숨김)
+        clickTag(act.window.decorView, "period_banner_cta")
+        assertEquals("nfx", act.platform)
+        assertEquals("all", act.genre)
+        assertEquals("7d", act.period)
+        assertTrue(findTag(act.window.decorView, "period_banner") == null)
+        save(captureBitmap(act), "03_home_netflix_week_after_cta.png")
 
         // 다시 기본(전체/현재)으로
         clickTag(act.window.decorView, "filter_platform")
         clickTag(act.window.decorView, "opt_platform_all")
         clickTag(act.window.decorView, "period_now")
 
-        // 03 — OTT 비교 탭
+        // 04 — OTT 비교 탭
         clickTag(act.window.decorView, "tab_compare")
-        save(captureBitmap(act), "03_compare.png")
+        save(captureBitmap(act), "04_compare.png")
 
-        // 04 — 장르 트렌드 탭
+        // 05 — 장르 트렌드 탭(전체 OTT · 1주 → 누적 안내 배너 + 장르 비중)
         clickTag(act.window.decorView, "tab_genre")
-        save(captureBitmap(act), "04_genre.png")
+        clickTag(act.window.decorView, "period_7d")
+        assertTrue(findTag(act.window.decorView, "period_banner") != null)
+        save(captureBitmap(act), "05_genre_banner_light.png")
 
-        // 05 — 작품 상세 시트
+        // 06 — 작품 상세 시트
         clickTag(act.window.decorView, "tab_rank")
+        clickTag(act.window.decorView, "period_now")
         clickTag(act.window.decorView, "rank_card_1")
-        save(captureBitmap(act), "05_detail.png")
+        save(captureBitmap(act), "06_detail.png")
         clickTag(act.window.decorView, "detail_close")
 
-        // 06 — 국가 선택 필터 시트
+        // 07 — 국가 선택 필터 시트
         clickTag(act.window.decorView, "filter_country")
-        save(captureBitmap(act), "06_filter_country.png")
+        save(captureBitmap(act), "07_filter_country.png")
         clickTag(act.window.decorView, "sheet_scrim")
 
-        // 07 — 설정 · 데이터 안내
+        // 08 — 설정 · 데이터 안내
         clickTag(act.window.decorView, "tab_settings")
-        save(captureBitmap(act), "07_settings.png")
+        save(captureBitmap(act), "08_settings.png")
 
-        // 장르 필터 시트(장르 선택 화면)
+        // 09 — 장르 필터 시트(장르 선택 화면)
         clickTag(act.window.decorView, "tab_rank")
         clickTag(act.window.decorView, "filter_genre")
         save(captureBitmap(act), "09_filter_genre.png")
@@ -142,10 +182,14 @@ class ScreenshotRenderTest {
         val act = launchMain()
         idle()
         val dark = captureBitmap(act)
-        save(dark, "08_home_dark.png")
+        save(dark, "10_home_dark.png")
         assertTrue(
             dark.getPixel(30, 900) == Color.rgb(0x0F, 0x11, 0x14) ||
                 dark.getPixel(1050, 900) == Color.rgb(0x0F, 0x11, 0x14)
         )
+        // 다크 모드에서도 1주 누적 배너가 보인다
+        clickTag(act.window.decorView, "period_7d")
+        assertTrue(findTag(act.window.decorView, "period_banner") != null)
+        save(captureBitmap(act), "11_home_week_banner_dark.png")
     }
 }

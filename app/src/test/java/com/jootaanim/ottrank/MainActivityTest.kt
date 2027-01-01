@@ -60,7 +60,7 @@ class MainActivityTest {
     fun home_showsHeaderPeriodChipsFilterBarAndRankCards() {
         val act = launchMain()
         val t = texts(act)
-        assertTrue(t.contains("초간단OTT시청률"))
+        assertTrue(t.contains("초간단OTT인기순위"))
         assertTrue(t.any { it.startsWith("업데이트 ") })
         assertTrue(t.any { it.contains("30분마다") })
         for (tag in listOf("period_now", "period_1d", "period_7d", "period_30d", "period_365d")) {
@@ -81,20 +81,24 @@ class MainActivityTest {
     }
 
     @Test
-    fun periodChips_switchList_andShowNetflixOfficialOrAccumulatingNote() {
+    fun periodChips_switchList_andShowNetflixOfficialOrAccumulatingBanner() {
         val act = launchMain()
-        // 1주 · 전체 OTT → 누적 중 안내
+        // 1주 · 전체 OTT → 눈에 띄는 누적 안내 배너(연한 블루 카드 + 정보 아이콘 + 원탭 버튼)
         clickTag(decor(act), "period_7d")
         assertEquals("7d", act.period)
-        assertNotNull(findTag(decor(act), "period_note"))
-        val note = textOf(findTag(decor(act), "period_note"))
-        assertTrue("누적 안내: $note", note.contains("수집") && note.contains("누적 중"))
+        assertNotNull(findTag(decor(act), "period_banner"))
+        assertNotNull(findTag(decor(act), "period_banner_icon"))
+        assertEquals("수집 1일차 · 데이터 누적 중 (1/7일)", textOf(findTag(decor(act), "period_banner_title")))
+        assertTrue(textOf(findTag(decor(act), "period_banner_body")).contains("Netflix 공식 Top 10"))
+        assertEquals("Netflix 공식 보기", textOf(findTag(decor(act), "period_banner_cta")))
+        assertNull("누적 배너가 있으면 기존 작은 안내 카드는 숨김", findTag(decor(act), "period_note"))
         assertTrue(textOf(findTag(decor(act), "list_source")).contains("JustWatch"))
 
-        // OTT=Netflix 로 바꾸면 1주는 Netflix 공식 Top 10
+        // OTT=Netflix 로 바꾸면 1주는 Netflix 공식 Top 10 → 배너 숨기고 공식 안내만
         clickTag(decor(act), "filter_platform")
         clickTag(decor(act), "opt_platform_nfx")
         assertEquals("nfx", act.platform)
+        assertNull("Netflix 공식 조합에서는 누적 배너 숨김", findTag(decor(act), "period_banner"))
         val note2 = textOf(findTag(decor(act), "period_note"))
         assertTrue("Netflix 공식 안내: $note2", note2.contains("Netflix 공식 Top 10"))
         assertTrue(textOf(findTag(decor(act), "list_source")).contains("Netflix Tudum Top 10"))
@@ -102,26 +106,147 @@ class MainActivityTest {
         assertTrue(titles.isNotEmpty())
         assertEquals(act.data.netflix!!.countries["KR"]!!["week"]!!.first().title, titles.first())
 
-        // 1달 → Netflix 공식 4주 누적
+        // 1달 → Netflix 공식 4주 누적 (배너 없음)
         clickTag(decor(act), "period_30d")
         assertEquals(act.data.netflix!!.countries["KR"]!!["month"]!!.first().title, cardTitles(act).first())
-        // 1년 → Netflix 공식 52주 누적
+        assertNull(findTag(decor(act), "period_banner"))
+        // 1년 → Netflix 공식 52주 누적 (배너 없음)
         clickTag(decor(act), "period_365d")
         assertEquals(act.data.netflix!!.countries["KR"]!!["year"]!!.first().title, cardTitles(act).first())
+        assertNull(findTag(decor(act), "period_banner"))
 
-        // 장르를 고르면 공식 데이터 대신 누적(JustWatch) 안내
+        // 장르를 고르면 공식 데이터 대신 누적(JustWatch) → 배너 다시 표시
         clickTag(decor(act), "filter_genre")
         clickTag(decor(act), "opt_genre_drm")
         assertEquals("drm", act.genre)
-        assertTrue(textOf(findTag(decor(act), "period_note")).contains("누적 중"))
+        assertNotNull(findTag(decor(act), "period_banner"))
+        assertTrue(textOf(findTag(decor(act), "period_banner_title")).contains("누적 중"))
+        assertNull(findTag(decor(act), "period_note"))
         assertTrue(textOf(findTag(decor(act), "list_source")).contains("JustWatch"))
 
-        // 다시 '현재'
+        // 다시 '현재' → 배너 없음
         clickTag(decor(act), "period_now")
         assertEquals("now", act.period)
+        assertNull(findTag(decor(act), "period_banner"))
         assertNull(findTag(decor(act), "period_note"))
+        // 1일 — partial 값에 따라 배너 표시가 일치한다(현재 데이터: 1/1일 완료 → partial=false → 숨김)
         clickTag(decor(act), "period_1d")
-        assertEquals(act.data.periodMeta["1d"]!!.partial, findTag(decor(act), "period_note") != null)
+        val expected1d = RankEngine.showAccumulatingBanner(
+            "1d", RankEngine.listFor(act.data, act.country, act.platform, act.genre, "1d")
+        )
+        assertEquals(expected1d, findTag(decor(act), "period_banner") != null)
+    }
+
+    @Test
+    fun periodBanner_ctaSwitchesImmediatelyToNetflixOfficial_andUpdatesPerPeriod() {
+        val act = launchMain()
+        // 1주(전체 OTT) → 배너 문구 확인 후 CTA
+        clickTag(decor(act), "period_7d")
+        val banner = findTag(decor(act), "period_banner")!!
+        // 라이트 테마 배경 #EEF4FF
+        assertEquals(0xFFEEF4FF.toInt(), act.palette().bannerBg)
+        assertNotNull(findTag(banner, "period_banner_icon"))
+        clickTag(decor(act), "period_30d")
+        assertTrue(textOf(findTag(decor(act), "period_banner_title")).endsWith("(1/30일)"))
+        clickTag(decor(act), "period_365d")
+        assertTrue(textOf(findTag(decor(act), "period_banner_title")).endsWith("(1/365일)"))
+
+        // 원탭 → OTT=Netflix · 장르=전체 · 기간 유지(1년) → 실제 Netflix 공식 순위
+        clickTag(decor(act), "period_banner_cta")
+        assertEquals("nfx", act.platform)
+        assertEquals("all", act.genre)
+        assertEquals("365d", act.period)
+        assertEquals(MainActivity.TAB_RANK, act.tab)
+        assertNull("공식 조합에서는 배너 숨김", findTag(decor(act), "period_banner"))
+        assertTrue(textOf(findTag(decor(act), "period_note")).contains("Netflix 공식 Top 10"))
+        assertEquals(act.data.netflix!!.countries["KR"]!!["year"]!!.first().title, cardTitles(act).first())
+        assertTrue(textOf(findTag(decor(act), "list_source")).contains("Netflix Tudum Top 10"))
+    }
+
+    @Test
+    fun periodBanner_ctaFromOneDaySwitchesToWeek_andFromGenreTabOpensRankTab() {
+        val act = launchMain()
+        // 수집 1일차에 1일 탭이 아직 부분 누적(partial=true)인 경우를 가정
+        val meta = HashMap(act.data.periodMeta)
+        meta["1d"] = PeriodMeta(days = 1, samples = 1, partial = true)
+        act.data = act.data.copy(periodMeta = meta)
+        clickTag(decor(act), "period_1d")
+        assertNotNull(findTag(decor(act), "period_banner"))
+        assertEquals("수집 1일차 · 데이터 누적 중 (1/1일)", textOf(findTag(decor(act), "period_banner_title")))
+        // 1일 → CTA 누르면 기간이 1주로 바뀌고 Netflix 공식
+        clickTag(decor(act), "period_banner_cta")
+        assertEquals("nfx", act.platform)
+        assertEquals("all", act.genre)
+        assertEquals("7d", act.period)
+        assertNull(findTag(decor(act), "period_banner"))
+        assertEquals(act.data.netflix!!.countries["KR"]!!["week"]!!.first().title, cardTitles(act).first())
+
+        // 장르 트렌드 탭(전체 OTT · 1주) → 배너 표시 → CTA 누르면 실시간 순위 탭의 Netflix 공식으로 이동
+        clickTag(decor(act), "tab_genre")
+        clickTag(decor(act), "period_7d")
+        clickTag(decor(act), "filter_platform")
+        clickTag(decor(act), "opt_platform_all")
+        assertEquals(MainActivity.TAB_GENRE, act.tab)
+        assertNotNull("장르 트렌드 탭 누적 배너", findTag(decor(act), "period_banner"))
+        assertEquals("수집 1일차 · 데이터 누적 중 (1/7일)", textOf(findTag(decor(act), "period_banner_title")))
+        clickTag(decor(act), "period_banner_cta")
+        assertEquals(MainActivity.TAB_RANK, act.tab)
+        assertEquals("nfx", act.platform)
+        assertEquals("all", act.genre)
+        assertEquals("7d", act.period)
+        assertNull(findTag(decor(act), "period_banner"))
+        assertNotNull(findTag(decor(act), "rank_card_1"))
+        assertTrue(textOf(findTag(decor(act), "list_source")).contains("Netflix Tudum Top 10"))
+    }
+
+    @Test
+    fun periodBanner_isWideLightBlueCard_withTappableCta_andDoesNotOverlapSurroundingUi() {
+        val act = launchMain()
+        layoutActivity(act)
+        clickTag(decor(act), "period_7d")
+        layoutActivity(act)
+        val page = findTag(decor(act), "rank_screen")!!
+        val filter = findTag(decor(act), "filter_row")!!
+        val banner = findTag(decor(act), "period_banner")!!
+        val cta = findTag(decor(act), "period_banner_cta")!!
+        val firstCard = findTag(decor(act), "rank_card_1")!!
+        val filterRange = verticalRange(page, filter)!!
+        val bannerRange = verticalRange(page, banner)!!
+        val cardRange = verticalRange(page, firstCard)!!
+        // 필터 아래 · 순위 목록 위 — 서로 겹치지 않는다
+        assertTrue("filter ${filterRange[1]} <= banner ${bannerRange[0]}", filterRange[1] <= bannerRange[0])
+        assertTrue("banner ${bannerRange[1]} <= card ${cardRange[0]}", bannerRange[1] <= cardRange[0])
+        assertTrue("banner width=${banner.width}", banner.width >= act.dp(300f))
+        assertTrue("banner height=${banner.height}", banner.height > act.dp(90f))
+        // 원탭 버튼은 충분한 터치 높이(44dp 이상)
+        assertTrue("cta height=${cta.height}", cta.height >= act.dp(44f))
+        assertTrue("cta width=${cta.width}", cta.width >= act.dp(260f))
+        // 제목·본문·버튼 3줄 구성이 모두 보인다
+        assertNotNull(findTag(banner, "period_banner_title"))
+        assertNotNull(findTag(banner, "period_banner_body"))
+        assertNotNull(findTag(banner, "period_banner_cta"))
+        // 장르 트렌드 탭에서도 같은 배너가 필터 아래 · 내용 위에 겹치지 않고 놓인다
+        clickTag(decor(act), "tab_genre")
+        layoutActivity(act)
+        val genrePage = findTag(decor(act), "genre_screen")!!
+        val gFilter = verticalRange(genrePage, findTag(decor(act), "filter_row")!!)!!
+        val gBanner = verticalRange(genrePage, findTag(decor(act), "period_banner")!!)!!
+        val gShare = verticalRange(genrePage, findTag(decor(act), "genre_share_card")!!)!!
+        assertTrue("genre filter ${gFilter[1]} <= banner ${gBanner[0]}", gFilter[1] <= gBanner[0])
+        assertTrue("genre banner ${gBanner[1]} <= share ${gShare[0]}", gBanner[1] <= gShare[0])
+    }
+
+    /** root 좌표계에서 v 의 [top, bottom] 범위. */
+    private fun verticalRange(root: View, target: View): IntArray? {
+        if (root === target) return intArrayOf(0, root.height)
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                val child = root.getChildAt(i)
+                val sub = verticalRange(child, target)
+                if (sub != null) return intArrayOf(child.top + sub[0], child.top + sub[1])
+            }
+        }
+        return null
     }
 
     private fun textOf(v: View?): String {
@@ -253,7 +378,7 @@ class MainActivityTest {
         assertNotNull(findTag(decor(act), "settings_default_country"))
         assertNotNull(findTag(decor(act), "btn_settings_contact"))
         assertNotNull(findTag(decor(act), "btn_settings_privacy"))
-        assertEquals("v1.0.0", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
+        assertEquals("v1.0.1", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
 
         clickTag(decor(act), "tab_rank")
         assertEquals(MainActivity.TAB_RANK, act.tab)
