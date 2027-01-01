@@ -66,20 +66,29 @@ class ScreenshotRenderTest {
     /** 로컬에 내려받아 둔 실제 포스터 JPEG 을 디코딩해 썸네일에 주입한다(검수용, 선택). */
     private fun installLocalPosterProvider() {
         val dir = System.getenv("SCREENSHOT_POSTER_DIR")?.takeIf { it.isNotBlank() }?.let { File(it) } ?: return
+        println("POSTER_PROVIDER dir=${dir.absolutePath} exists=${dir.isDirectory} files=${dir.listFiles()?.size}")
         if (!dir.isDirectory) return
         val pattern = Regex("/poster/(\\d+)/")
+        val memo = HashMap<String, Bitmap?>()
         PosterLoader.testBitmapProvider = { url ->
             val id = pattern.find(url)?.groupValues?.getOrNull(1) ?: ""
             if (id.isEmpty()) {
                 null
+            } else if (memo.containsKey(id)) {
+                memo[id]
             } else {
                 val f = File(dir, "$id.jpg")
-                if (!f.isFile) {
+                val bmp = if (!f.isFile) {
+                    println("POSTER_PROVIDER missing ${f.name}")
                     null
                 } else {
                     val bytes = f.readBytes()
-                    runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+                    val decoded = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+                    if (decoded == null) println("POSTER_PROVIDER decode-null ${f.name} ${bytes.size}b")
+                    decoded
                 }
+                memo[id] = bmp
+                bmp
             }
         }
     }

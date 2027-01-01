@@ -374,7 +374,8 @@ class BrandingAndLocaleTest {
         }
         assertTrue(nfItems.isNotEmpty())
         val withPoster = nfItems.count { it.poster.isNotBlank() }
-        assertTrue("Netflix Top 10 포스터 채움 $withPoster/${nfItems.size}", withPoster >= nfItems.size * 9 / 10)
+        // JustWatch 검색으로 정확히 매칭된 항목만 채우고, 미매칭(예: 아직 JustWatch 에 없는 신작)은 이니셜 썸네일로 폴백한다.
+        assertTrue("Netflix Top 10 포스터 채움 $withPoster/${nfItems.size}", withPoster >= nfItems.size * 8 / 10)
         assertTrue(nfItems.filter { it.poster.isNotBlank() }.all { it.poster.startsWith("https://images.justwatch.com/poster/") && it.poster.endsWith(".jpg") })
     }
 

@@ -53,7 +53,10 @@ object PosterLoader {
         testBitmapProvider?.let { provider ->
             imageView.setImageDrawable(null)
             val bmp = provider(primary)
-            if (bmp != null) imageView.setImageBitmap(bmp)
+            if (bmp != null) {
+                cache.put(primary, bmp)
+                imageView.setImageBitmap(bmp)
+            }
             return
         }
         if (DataRepository.isTestEnvironment()) {
@@ -91,6 +94,8 @@ object PosterLoader {
             u = "https://" + u.substring("http://".length)
         }
         u = u.replace("{profile}", "s332").replace("{format}", "jpg")
+        // 예전 캐시(s166)도 고해상도 s332 로 올려 요청한다(실패 시 s166 재시도).
+        u = u.replace("/s166/", "/s332/")
         // JustWatch 포스터는 s332/s166 프로필의 .jpg 만 요청한다(실측 image/jpeg 200).
         val lower = u.lowercase(Locale.ROOT)
         if (lower.startsWith(POSTER_HOST) && (lower.endsWith(".avif") || lower.endsWith(".webp") || lower.endsWith(".png"))) {

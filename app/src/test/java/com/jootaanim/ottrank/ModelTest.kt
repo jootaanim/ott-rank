@@ -267,7 +267,10 @@ class ModelTest {
         assertTrue(item.isNetflixOfficial)
         // 월간·연간·전 국가 모두 포스터가 채워져 온다
         val all = data.netflix!!.countries.values.flatMap { listOf(it["week"]!!, it["month"]!!, it["year"]!!).flatten() }
-        assertTrue("${all.count { it.poster.isNotBlank() }}/${all.size}", all.count { it.poster.isNotBlank() } >= all.size * 9 / 10)
+        assertTrue("${all.count { it.poster.isNotBlank() }}/${all.size}", all.count { it.poster.isNotBlank() } >= all.size * 8 / 10)
+        // 한국 주간 Top 10 은 대부분 포스터가 채워진다(미매칭 1~2건은 이니셜 썸네일 폴백).
+        val krWeek = data.netflix!!.countries["KR"]!!["week"]!!
+        assertTrue(krWeek.count { it.poster.isNotBlank() } >= 8)
         // 포스터 URL 이 없거나 상대경로여도 파서는 비어 있지 않은 문자열을 보존한다
         val parsed = RankingParser.parse(
             """{"collectDay":1,"netflix":{"latestWeek":"2026-12-27","countries":{"KR":{"week":[{"rank":1,"title":"X","poster":"https://images.justwatch.com/poster/1/s332/x.jpg"}]}}}}"""
