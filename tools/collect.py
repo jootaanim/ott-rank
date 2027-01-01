@@ -101,12 +101,13 @@ GENRE_IDS = {g["id"] for g in GENRES}
 
 OVERALL_LIMIT = 100      # 국가 전체 인기 순위 수집 수 (JustWatch first 최대 100 — 101 이상은 HTTP 422)
 PLATFORM_LIMIT = 100     # OTT 별 인기 순위 수집 수 (JustWatch first 최대 100)
-GENRE_MIN_TITLES = 50    # 장르 필터에서 장르별로 보장할 최소 작품 수 (v1.0.3+"장르별 50개")
-GENRE_TOP_LIMIT = 50     # 그 최소치에 못 미치는 장르를 JustWatch 장르 필터(genres:[code])로 보조 수집하는 상위 개수
+GENRE_MIN_TITLES = 100   # 장르 필터에서 장르별로 보장할 최소 작품 수 (v1.0.3+"장르별 100개")
+GENRE_TOP_LIMIT = 100    # 그 최소치에 못 미치는 장르를 JustWatch 장르 필터(genres:[code])로 보조 수집하는 상위 개수 (JustWatch first 최대 100)
 GENRE_BATCH_ALIASES = 40 # 한 GraphQL 요청에 묶는 장르 보강 alias 수 상한 (요청 수를 줄여 429 를 피한다)
 # JustWatch GraphQL 은 한 요청의 complexity 합이 350,000 을 넘으면 거부한다(실측: alias 1개·first 50 = 12,650.
-# edges 1,350(alias 27개) = 341,550 통과 · edges 1,400(alias 28개) = 354,200 거부).
-# 그래서 한 요청에 담는 edges(alias 수 × first) 합을 1,350 이하로 묶는다. (first 50 → alias 27개씩)
+# edges 1,350(alias 27개·first 50) = 341,550 통과 · edges 1,400(alias 28개·first 50) = 354,200 거부).
+# 같은 한도에서 first 100 이면 alias 1개 = 25,300 → 13개(edges 1,300) = 328,900 통과 · 14개(edges 1,400) = 354,200 거부.
+# 그래서 한 요청에 담는 edges(alias 수 × first) 합을 1,350 이하로 묶는다. (first 100 → alias 13개씩)
 GENRE_BATCH_EDGE_BUDGET = 1350
 PERIOD_TOP = 12          # 기간(1일·1주·1달·1년) 집계 상위 개수
 HISTORY_POINTS_CAP = 31  # 점수 = 31 - 순위 → 1위=30점 ... 30위=1점
@@ -498,7 +499,7 @@ def fetch_genre_boost(code: str, lang: str, lists: dict, jw_code_by_pid: dict, c
     반환: {listKey: {genreId: [item, ...]}} — 장르별 자체 순위(rank 1..N) 목록이며 기존 Top 100 목록은 건드리지 않는다.
     목록 자체가 GENRE_MIN_TITLES개 미만이면(예: KR 쿠팡플레이 13개) 실제 제공 작품이 그 수뿐이므로 조회하지 않는다.
     요청 수를 줄이기 위해 한 국가의 부족 장르들을 GraphQL alias 로 한 요청에 묶어 조회한다(429 방지).
-    한 요청의 alias 수는 complexity 한도(edges 합 1,350) 안으로 제한한다 — first 50 이면 27개씩.
+    한 요청의 alias 수는 complexity 한도(edges 합 1,350) 안으로 제한한다 — first 100 이면 13개씩.
     """
     plan: list[tuple[str, str | None, str]] = []
     for key, items in lists.items():
