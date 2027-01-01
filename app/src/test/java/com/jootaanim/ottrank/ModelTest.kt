@@ -355,6 +355,13 @@ class ModelTest {
         // 카탈로그 자체가 100개 미만인 OTT(KR 쿠팡플레이 13개)는 있는 만큼만 정직하게
         val cou = kr["cou"] ?: emptyList()
         assertTrue(cou.isNotEmpty() && cou.size < 100)
+        // 기간 누적(1일·1주·1달·1년)도 각 목록 최대 100개 — KR 전체·TVING 모두 100개
+        for (period in listOf("1d", "7d", "30d", "365d")) {
+            assertEquals("$period KR all", 100, RankEngine.listFor(data, "KR", "all", "all", period).items.size)
+            assertEquals("$period KR tvk", 100, RankEngine.listFor(data, "KR", "tvk", "all", period).items.size)
+        }
+        // 기간 목록은 순위 1..100 이 그대로 유지된다
+        assertEquals((1..100).toList(), RankEngine.listFor(data, "KR", "all", "all", "7d").items.map { it.rank })
     }
 
     // ───────────────────────── v1.0.2 프로그램명 검색 ─────────────────────────
