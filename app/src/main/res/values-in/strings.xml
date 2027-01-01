@@ -35,7 +35,7 @@
     <string name="genre_doc">Dokumenter</string>
     <string name="genre_crm">Kriminal</string>
     <string name="genre_fnt">Fantasi</string>
-    <string name="genre_rly">Realitas</string>
+    <string name="genre_rly">Varietas &amp; Realitas</string>
     <string name="genre_hst">Sejarah</string>
     <string name="search_placeholder">Cari acara dan film</string>
     <string name="search_results_count">%1$d hasil</string>
@@ -45,7 +45,8 @@
     <string name="search_best_rank">Terbaik ke-%1$d</string>
     <string name="search_icon_desc">Cari</string>
     <string name="type_movie">Film</string>
-    <string name="type_series">Serial</string>
+    <string name="type_series">TV</string>
+    <string name="load_more">Lihat lainnya · %1$d / %2$d</string>
     <string name="badge_new">BARU</string>
     <string name="note_partial">Hari ke-%1$d — mengumpulkan (%2$d dari %3$d hari)</string>
     <string name="note_netflix_week">Top 10 resmi Netflix · pekan %1$s</string>
@@ -63,9 +64,9 @@
     <string name="compare_platform_title">3 teratas per OTT</string>
     <string name="compare_country_title">Nomor 1 tiap negara</string>
     <string name="compare_no_data">Tidak ada peringkat OTT ini di negara ini</string>
-    <string name="genre_share_title">Porsi genre</string>
+    <string name="genre_share_title">Judul per genre</string>
     <string name="genre_top_title">3 teratas per genre</string>
-    <string name="genre_share_basis">Porsi genre di antara %2$d judul teratas di %1$s</string>
+    <string name="genre_share_basis">Di %1$s · judul per genre (%2$d genre)</string>
     <string name="genre_titles_count">%1$d judul</string>
     <string name="settings_title">Pengaturan</string>
     <string name="settings_sub">Pengaturan aplikasi</string>

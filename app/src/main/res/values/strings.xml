@@ -5,7 +5,7 @@
     <string name="contact_page_url" translatable="false">https://jootaanim.github.io/ott-rank/contact.html</string>
     <string name="data_url" translatable="false">https://jootaanim.github.io/ott-rank/data/rankings.json</string>
     <string name="admob_banner_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
-    <string name="app_version_label" translatable="false">v1.0.2</string>
+    <string name="app_version_label" translatable="false">v1.0.3</string>
     <string name="operator_name" translatable="false">psdus</string>
     <string name="contact_email" translatable="false">psdus0331@gmail.com</string>
     <string name="app_package" translatable="false">com.jootaanim.ottrank</string>
@@ -43,7 +43,7 @@
     <string name="genre_doc">Documentary</string>
     <string name="genre_crm">Crime</string>
     <string name="genre_fnt">Fantasy</string>
-    <string name="genre_rly">Reality</string>
+    <string name="genre_rly">Variety &amp; Reality</string>
     <string name="genre_hst">History</string>
     <string name="search_placeholder">Search programs and movies</string>
     <string name="search_results_count">%1$d results</string>
@@ -53,7 +53,8 @@
     <string name="search_best_rank">Best #%1$d</string>
     <string name="search_icon_desc">Search</string>
     <string name="type_movie">Movie</string>
-    <string name="type_series">Series</string>
+    <string name="type_series">TV</string>
+    <string name="load_more">Show more · %1$d / %2$d</string>
     <string name="badge_new">NEW</string>
     <string name="note_partial">Day %1$d of collection — accumulating (%2$d of %3$d days)</string>
     <string name="note_netflix_week">Official Netflix Top 10 · week of %1$s</string>
@@ -71,9 +72,9 @@
     <string name="compare_platform_title">Top 3 by OTT</string>
     <string name="compare_country_title">No.1 by country</string>
     <string name="compare_no_data">No ranking for this OTT in this country</string>
-    <string name="genre_share_title">Genre share</string>
+    <string name="genre_share_title">Titles by genre</string>
     <string name="genre_top_title">Top 3 by genre</string>
-    <string name="genre_share_basis">Share of genres among the top %2$d titles on %1$s</string>
+    <string name="genre_share_basis">Live on %1$s · titles per genre (%2$d genres)</string>
     <string name="genre_titles_count">%1$d titles</string>
     <string name="settings_title">Settings</string>
     <string name="settings_sub">App settings</string>

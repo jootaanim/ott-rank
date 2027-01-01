@@ -16,7 +16,7 @@ ADMOB_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/6300978111"
 PRIVACY_URL = "https://jootaanim.github.io/ott-rank/privacy-policy.html"
 CONTACT_URL = "https://jootaanim.github.io/ott-rank/contact.html"
 DATA_URL = "https://jootaanim.github.io/ott-rank/data/rankings.json"
-VERSION_LABEL = "v1.0.2"
+VERSION_LABEL = "v1.0.3"
 
 LANGS = [
     ("values", 0),          # en (default)
@@ -100,7 +100,7 @@ k("genre_ani", "Animation", "애니메이션", "アニメ", "動畫", "Animació
 k("genre_doc", "Documentary", "다큐멘터리", "ドキュメンタリー", "紀錄片", "Documental", "Documentário", "Dokumentation", "Documentaire", "Dokumenter", "Tài liệu")
 k("genre_crm", "Crime", "범죄", "犯罪", "犯罪", "Crimen", "Crime", "Krimi", "Policier", "Kriminal", "Tội phạm")
 k("genre_fnt", "Fantasy", "판타지", "ファンタジー", "奇幻", "Fantasía", "Fantasia", "Fantasy", "Fantastique", "Fantasi", "Giả tưởng")
-k("genre_rly", "Reality", "리얼리티", "リアリティ", "實境", "Realidad", "Reality", "Reality", "Téléréalité", "Realitas", "Thực tế")
+k("genre_rly", "Variety & Reality", "예능·리얼리티", "バラエティ・リアリティ", "綜藝・實境", "Variedad y telerrealidad", "Variedades e reality", "Variety & Reality", "Divertissement et téléréalité", "Varietas & Realitas", "Giải trí & Thực tế")
 k("genre_hst", "History", "역사", "歴史", "歷史", "Historia", "História", "Geschichte", "Histoire", "Sejarah", "Lịch sử")
 
 # ── 프로그램명 검색창 (v1.0.2) ──
@@ -123,7 +123,12 @@ k("search_icon_desc", "Search", "검색", "検索", "搜尋", "Buscar", "Buscar"
 
 # ── 카드 · 표기 ──
 k("type_movie", "Movie", "영화", "映画", "電影", "Película", "Filme", "Film", "Film", "Film", "Phim")
-k("type_series", "Series", "시리즈", "シリーズ", "影集", "Serie", "Série", "Serie", "Série", "Serial", "Phim bộ")
+# v1.0.3 — 카드 메타 줄에서 형식(TV/영화)을 장르와 구분하는 'TV' 칩. 10개 언어 공통 'TV'.
+k("type_series", "TV", "TV", "TV", "TV", "TV", "TV", "TV", "TV", "TV", "TV")
+# 순위 목록 더 보기 (TOP 100을 30개씩 펼쳐 본다)
+k("load_more", "Show more · %1$d / %2$d", "더 보기 · %1$d / %2$d", "もっと見る · %1$d / %2$d", "顯示更多 · %1$d / %2$d",
+  "Ver más · %1$d / %2$d", "Ver mais · %1$d / %2$d", "Mehr anzeigen · %1$d / %2$d", "Voir plus · %1$d / %2$d",
+  "Lihat lainnya · %1$d / %2$d", "Xem thêm · %1$d / %2$d")
 k("badge_new", "NEW", "NEW", "NEW", "NEW", "NUEVO", "NOVO", "NEU", "NOUVEAU", "BARU", "MỚI")
 k("note_partial", "Day %1$d of collection — accumulating (%2$d of %3$d days)", "수집 %1$d일차 — %2$d/%3$d일 누적 중", "収集%1$d日目 — %2$d/%3$d日分を蓄積中", "收集第 %1$d 天 — 累積中（%2$d/%3$d 天）",
   "Día %1$d de recogida: acumulando (%2$d de %3$d días)", "Dia %1$d de coleta — acumulando (%2$d de %3$d dias)", "Sammeltag %1$d – wird gesammelt (%2$d von %3$d Tagen)",
@@ -163,11 +168,11 @@ k("compare_country_title", "No.1 by country", "국가별 1위 비교", "国別1�
 k("compare_no_data", "No ranking for this OTT in this country", "이 국가에는 이 OTT 순위가 없어요", "この国ではこのOTTの順位がありません", "此國家沒有這家 OTT 的排行", "No hay ranking de esta OTT en este país", "Sem ranking desta OTT neste país", "Keine Rangliste für diesen OTT in diesem Land", "Pas de classement pour cet OTT dans ce pays", "Tidak ada peringkat OTT ini di negara ini", "Không có xếp hạng OTT này ở quốc gia này")
 
 # ── 장르 트렌드 ──
-k("genre_share_title", "Genre share", "장르 비중", "ジャンル比率", "類型占比", "Proporción por género", "Proporção por gênero", "Genre-Anteil", "Répartition par genre", "Porsi genre", "Tỷ trọng thể loại")
+k("genre_share_title", "Titles by genre", "장르별 작품 수", "ジャンル別作品数", "各類型作品數", "Títulos por género", "Títulos por gênero", "Titel je Genre", "Titres par genre", "Judul per genre", "Số tựa theo thể loại")
 k("genre_top_title", "Top 3 by genre", "장르별 인기 Top 3", "ジャンル別 人気 Top 3", "各類型人氣前三名", "Top 3 por género", "Top 3 por gênero", "Top 3 je Genre", "Top 3 par genre", "3 teratas per genre", "Top 3 theo thể loại")
-k("genre_share_basis", "Share of genres among the top %2$d titles on %1$s", "현재 %1$s 상위 %2$d개 작품의 장르 비중", "現在の%1$s上位%2$d作品のジャンル比率", "目前 %1$s 前 %2$d 名作品的類型占比",
-  "Proporción de géneros entre los %2$d mejores títulos de %1$s", "Proporção de gêneros entre os %2$d principais títulos em %1$s", "Genre-Anteil unter den Top %2$d Titeln auf %1$s",
-  "Part des genres parmi les %2$d meilleurs titres sur %1$s", "Porsi genre di antara %2$d judul teratas di %1$s", "Tỷ trọng thể loại trong %2$d tựa hàng đầu trên %1$s")
+k("genre_share_basis", "Live on %1$s · titles per genre (%2$d genres)", "현재 %1$s · %2$d개 장르별 인기 작품 수", "現在の%1$s・%2$dジャンル別の人気作品数", "目前 %1$s・%2$d 個類型的人氣作品數",
+  "En %1$s · títulos por género (%2$d géneros)", "Em %1$s · títulos por gênero (%2$d gêneros)", "Aktuell auf %1$s · Titel je Genre (%2$d Genres)",
+  "Sur %1$s · titres par genre (%2$d genres)", "Di %1$s · judul per genre (%2$d genre)", "Trên %1$s · số tựa theo thể loại (%2$d thể loại)")
 k("genre_titles_count", "%1$d titles", "%1$d개", "%1$d件", "%1$d 部", "%1$d títulos", "%1$d títulos", "%1$d Titel", "%1$d titres", "%1$d judul", "%1$d tựa")
 
 # ── 설정 ──

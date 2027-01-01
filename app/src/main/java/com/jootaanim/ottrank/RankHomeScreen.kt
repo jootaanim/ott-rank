@@ -1,6 +1,7 @@
 package com.jootaanim.ottrank
 
 import com.jootaanim.ottrank.MainActivity.Companion.MATCH
+import com.jootaanim.ottrank.MainActivity.Companion.RANK_PAGE_SIZE
 import com.jootaanim.ottrank.MainActivity.Companion.WRAP
 
 import android.text.Editable
@@ -227,7 +228,7 @@ internal fun MainActivity.buildRankBody(host: LinearLayout) {
         setPadding(dp(2f), 0, dp(2f), dp(8f))
     }
     listHead.addView(
-        styledText("TOP ${result.items.size}", 12f, p.textMuted, bold = true),
+        styledText("TOP ${result.items.size}", 12f, p.textMuted, bold = true).apply { tag = "list_heading" },
         LinearLayout.LayoutParams(0, WRAP, 1f),
     )
     listHead.addView(
@@ -255,10 +256,37 @@ internal fun MainActivity.buildRankBody(host: LinearLayout) {
         )
         addBlock(host, empty, bottomDp = 8f)
     } else {
-        val limit = 30
-        for (item in result.items.take(limit)) {
+        // v1.0.3 — TOP 100 수집에 맞춰 처음 30개를 보여 주고, '더 보기'로 30개씩 펼쳐 100개까지 본다.
+        val listKey = "$country|$platform|$genre|$period"
+        if (listKey != rankListKey) {
+            rankListKey = listKey
+            rankVisibleCount = RANK_PAGE_SIZE
+        }
+        val total = result.items.size
+        val shown = minOf(rankVisibleCount, total)
+        for (item in result.items.take(shown)) {
             val view = rankCard(item, "rank_card_${item.rank}") { showDetail(item) }
             addBlock(host, view, bottomDp = 10f)
+        }
+        if (shown < total) {
+            val more = TextView(this).apply {
+                text = getString(R.string.load_more, shown, total)
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                setTextColor(p.accent)
+                typeface = boldTypeface()
+                includeFontPadding = false
+                background = rippleBg(p.accentSoft, 14f, p.ripple)
+                isClickable = true
+                isFocusable = true
+                minimumHeight = dp(46f)
+                tag = "load_more"
+                setOnClickListener {
+                    rankVisibleCount = minOf(shown + RANK_PAGE_SIZE, total)
+                    renderRankBody()
+                }
+            }
+            addBlock(host, more, bottomDp = 10f)
         }
     }
 
@@ -393,17 +421,9 @@ internal fun MainActivity.searchResultCard(item: TitleItem, index: Int, onClick:
         },
         matchWrap(),
     )
-    val metaParts = ArrayList<String>()
-    if (item.year > 0) metaParts.add(item.year.toString())
-    metaParts.add(getString(if (item.isMovie) R.string.type_movie else R.string.type_series))
-    item.genres.firstOrNull()?.let { metaParts.add(getString(RankEngine.genreLabelRes(it))) }
     mid.addView(
-        styledText(metaParts.joinToString(" · "), 11.5f, p.textSecondary).apply {
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(3f), 0, 0)
-        },
-        matchWrap(),
+        metaLine(item, 11.5f, includeGenre = true, chipTag = "search_format_chip_$index"),
+        matchWrap().apply { topMargin = dp(3f) },
     )
 
     // 모든 OTT 배지 — 좋아하는 작품이 어느 OTT에든 있으면 검색되므로 등장한 OTT 전부를 보여 준다.

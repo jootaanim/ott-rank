@@ -321,6 +321,47 @@ internal fun MainActivity.cardBox(radiusDp: Float = 18f, padDp: Float = 14f, fil
     clipToOutline = true
 }
 
+/** 형식(TV/영화)을 장르와 구분해 보여 주는 작은 회색 칩 — v1.0.3. */
+internal fun MainActivity.formatChip(item: TitleItem, tagName: String? = null): TextView {
+    val p = palette()
+    return TextView(this).apply {
+        text = getString(if (item.isMovie) R.string.type_movie else R.string.type_series)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+        setTextColor(p.textSecondary)
+        typeface = boldTypeface()
+        includeFontPadding = false
+        background = rounded(p.chipBg, 6f)
+        setPadding(dp(6f), dp(2.5f), dp(6f), dp(2.5f))
+        if (tagName != null) tag = tagName
+    }
+}
+
+/**
+ * 메타 줄 — [형식 칩 TV/영화] + 연도 · 장르(선택).
+ * 예: [TV] 2016 · 범죄  /  [영화] 2022 · 다큐멘터리 — 형식과 장르가 한눈에 구분된다.
+ */
+internal fun MainActivity.metaLine(item: TitleItem, textSizeSp: Float, includeGenre: Boolean, chipTag: String? = null): View {
+    val p = palette()
+    val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    row.addView(formatChip(item, chipTag))
+    val parts = ArrayList<String>()
+    if (item.year > 0) parts.add(item.year.toString())
+    if (includeGenre) item.genres.firstOrNull()?.let { parts.add(getString(RankEngine.genreLabelRes(it))) }
+    if (parts.isNotEmpty()) {
+        row.addView(
+            styledText(parts.joinToString(" · "), textSizeSp, p.textSecondary).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(5f) },
+        )
+    }
+    return row
+}
+
 /** 순위 카드 한 줄. */
 internal fun MainActivity.rankCard(item: TitleItem, tagName: String, onClick: (() -> Unit)? = null): View {
     val p = palette()
@@ -377,18 +418,9 @@ internal fun MainActivity.rankCard(item: TitleItem, tagName: String, onClick: ((
         },
         matchWrap(),
     )
-    val metaParts = ArrayList<String>()
-    if (item.year > 0) metaParts.add(item.year.toString())
-    metaParts.add(getString(if (item.isMovie) R.string.type_movie else R.string.type_series))
-    val firstGenre = item.genres.firstOrNull()
-    if (firstGenre != null) metaParts.add(getString(RankEngine.genreLabelRes(firstGenre)))
     mid.addView(
-        styledText(metaParts.joinToString(" · "), 11.5f, p.textSecondary).apply {
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(3f), 0, 0)
-        },
-        matchWrap(),
+        metaLine(item, 11.5f, includeGenre = true, chipTag = "format_chip_${item.rank}"),
+        LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3f) },
     )
 
     // OTT 배지 + 순위 변동

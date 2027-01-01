@@ -1,6 +1,7 @@
 package com.jootaanim.ottrank
 
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -301,6 +302,59 @@ class ModelTest {
         // 실패 시 s166 축소본으로 한 번 더 시도한다
         val cands = PosterLoader.posterCandidates("https://images.justwatch.com/poster/1/s332/a.jpg")
         assertEquals(listOf("https://images.justwatch.com/poster/1/s332/a.jpg", "https://images.justwatch.com/poster/1/s166/a.jpg"), cands)
+    }
+
+    // ───────────────────────── v1.0.3 TOP 100 · 장르 보강(byGenre) ─────────────────────────
+
+    @Test
+    fun byGenre_parsesAndSuppliesGenreListWithoutTouchingMainRankings() {
+        val json = """{"schema":1,"current":{"KR":{"platforms":["tvk"],"lists":{"tvk":[
+            {"id":"1","title":"대탈출","year":2018,"type":"S","genres":["cmy","rly"],"poster":"p","rank":1,"platforms":["tvk"]},
+            {"id":"2","title":"드라마","year":2020,"type":"S","genres":["drm"],"poster":"p","rank":2,"platforms":["tvk"]}]},
+            "byGenre":{"tvk":{"rly":[
+            {"id":"1","title":"대탈출","year":2018,"type":"S","genres":["cmy","rly"],"poster":"p","rank":1,"platforms":["tvk"]},
+            {"id":"3","title":"무쇠소녀단","year":2024,"type":"S","genres":["rly"],"poster":"p","rank":2,"platforms":["tvk"]}]}}}}},
+            "genres":[{"id":"drm","nameEn":"Drama","nameKo":"드라마"},{"id":"rly","nameEn":"Variety & Reality","nameKo":"예능·리얼리티"}]}"""
+        val d = RankingParser.parse(json)
+        // 기존 Top 목록은 그대로 왜곡하지 않는다
+        assertEquals(2, d.current["KR"]!!["tvk"]!!.size)
+        assertEquals(2, d.byGenre["KR"]!!["tvk"]!!["rly"]!!.size)
+        // 장르 필터(현재)는 byGenre 장르 전용 순위를 그대로 보여 준다
+        val rly = RankEngine.listFor(d, "KR", "tvk", "rly", "now")
+        assertEquals(listOf("대탈출", "무쇠소녀단"), rly.items.map { it.title })
+        assertEquals(listOf(1, 2), rly.items.map { it.rank })
+        // byGenre 가 없는 장르는 기존 목록 필터로 폴백한다
+        val drm = RankEngine.listFor(d, "KR", "tvk", "drm", "now")
+        assertEquals(listOf("드라마"), drm.items.map { it.title })
+        // 기간 누적 목록은 byGenre 가 아니라 기존 기간 목록을 쓴다
+        val week = RankEngine.listFor(d, "KR", "tvk", "rly", "7d")
+        assertTrue(week.items.isEmpty())
+        assertEquals(listOf("대탈출", "무쇠소녀단"), RankEngine.genreItems(d, "KR", "tvk", "rly").map { it.title })
+    }
+
+    @Test
+    fun seed_v103_hasTop100AndGenreBoostForEveryGenre() {
+        assumeTrue("v1.0.3 수집 데이터(byGenre) 필요", data.byGenre.isNotEmpty())
+        val kr = data.current["KR"]!!
+        // 상위 100개 수집
+        assertEquals(100, kr["all"]!!.size)
+        assertEquals(100, kr["tvk"]!!.size)
+        // rly 이름은 예능·리얼리티
+        val rly = data.genres.first { it.id == "rly" }
+        assertEquals("Variety & Reality", rly.nameEn)
+        assertEquals("예능·리얼리티", rly.nameKo)
+        // 티빙 + 예능·리얼리티 — 보강 목록으로 20개 이상, 모두 rly 장르
+        val tvkRly = RankEngine.listFor(data, "KR", "tvk", "rly", "now").items
+        assertTrue("tvk rly ${tvkRly.size}", tvkRly.size >= 20)
+        assertTrue(tvkRly.all { it.genres.contains("rly") })
+        // KR 전체 목록에서 12개 장르 모두 20개 이상
+        for (g in data.genres) {
+            val n = RankEngine.listFor(data, "KR", "all", g.id, "now").items.size
+            assertTrue("KR all ${g.id} $n", n >= 20)
+        }
+        // 카탈로그 자체가 20개 미만인 OTT(KR 쿠팡플레이 13개)는 있는 만큼만 정직하게
+        val cou = kr["cou"] ?: emptyList()
+        assertTrue(cou.isNotEmpty() && cou.size < 20)
     }
 
     // ───────────────────────── v1.0.2 프로그램명 검색 ─────────────────────────

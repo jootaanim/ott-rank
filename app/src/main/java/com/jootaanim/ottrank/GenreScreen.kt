@@ -63,21 +63,29 @@ internal fun MainActivity.buildGenreScreen(): View {
         )
         addBlock(col, empty)
     } else {
-        val topItems = items.take(20)
-        val counts = RankEngine.genreCounts(topItems)
+        // v1.0.3 — 장르별 목록(byGenre 보강 포함) 기준: 장르마다 최소 20개(실제 제공 작품 한도 내)를 보여 준다.
+        val genreItems = data.genres.map { g -> g.id to RankEngine.genreItems(data, country, platform, g.id, period) }
+            .filter { it.second.isNotEmpty() }
+        val counts: List<Pair<String, Int>> = if (genreItems.isNotEmpty()) {
+            genreItems.map { it.first to it.second.size }
+                .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+        } else {
+            RankEngine.genreCounts(items)
+        }
+        val itemsByGenre: Map<String, List<TitleItem>> = genreItems.toMap()
 
-        // ── 장르 비중 막대 ──
+        // ── 장르별 작품 수 막대 ──
         val shareCard = cardBox(18f, 16f).apply { tag = "genre_share_card" }
         shareCard.addView(styledText(getString(R.string.genre_share_title), 16f, p.text, bold = true))
         val platName = RankEngine.platformName(data, platform, getString(R.string.filter_all))
         shareCard.addView(
-            styledText(getString(R.string.genre_share_basis, platName, topItems.size), 11.5f, p.textMuted).apply {
+            styledText(getString(R.string.genre_share_basis, platName, counts.size), 11.5f, p.textMuted).apply {
                 setPadding(0, dp(4f), 0, dp(10f))
             },
             matchWrap(),
         )
         val maxCount = counts.maxOfOrNull { it.second } ?: 1
-        for ((gid, count) in counts.take(8)) {
+        for ((gid, count) in counts.take(12)) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -123,7 +131,7 @@ internal fun MainActivity.buildGenreScreen(): View {
                 tag = "genre_top_header"
             },
         )
-        for ((gid, count) in counts.take(6)) {
+        for ((gid, count) in counts.take(12)) {
             val gCard = cardBox(18f, 14f).apply { tag = "genre_card_$gid" }
             val head = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -139,7 +147,7 @@ internal fun MainActivity.buildGenreScreen(): View {
             )
             gCard.addView(head, matchWrap())
 
-            val top3 = items.filter { it.genres.contains(gid) }.take(3)
+            val top3 = (itemsByGenre[gid] ?: items.filter { it.genres.contains(gid) }).take(3)
             for ((idx, item) in top3.withIndex()) {
                 val rowRank = idx + 1
                 val row = LinearLayout(this).apply {

@@ -94,13 +94,16 @@ GENRES = [
     {"id": "doc", "nameEn": "Documentary", "nameKo": "다큐멘터리"},
     {"id": "crm", "nameEn": "Crime", "nameKo": "범죄"},
     {"id": "fnt", "nameEn": "Fantasy", "nameKo": "판타지"},
-    {"id": "rly", "nameEn": "Reality", "nameKo": "리얼리티"},
+    {"id": "rly", "nameEn": "Variety & Reality", "nameKo": "예능·리얼리티"},
     {"id": "hst", "nameEn": "History", "nameKo": "역사"},
 ]
 GENRE_IDS = {g["id"] for g in GENRES}
 
-OVERALL_LIMIT = 40       # 국가 전체 인기 순위 수집 수
-PLATFORM_LIMIT = 16      # OTT 별 인기 순위 수집 수
+OVERALL_LIMIT = 100      # 국가 전체 인기 순위 수집 수 (JustWatch first 최대 100 — 101 이상은 HTTP 422)
+PLATFORM_LIMIT = 100     # OTT 별 인기 순위 수집 수 (JustWatch first 최대 100)
+GENRE_MIN_TITLES = 20    # 장르 필터에서 장르별로 보장할 최소 작품 수
+GENRE_TOP_LIMIT = 20     # 그 최소치에 못 미치는 장르를 JustWatch 장르 필터(genres:[code])로 보조 수집하는 상위 개수
+GENRE_BATCH_ALIASES = 40 # 한 GraphQL 요청에 묶는 장르 보강 alias 수 (요청 수를 줄여 429 를 피한다)
 PERIOD_TOP = 12          # 기간(1일·1주·1달·1년) 집계 상위 개수
 HISTORY_POINTS_CAP = 31  # 점수 = 31 - 순위 → 1위=30점 ... 30위=1점
 HISTORY_MAX_POINTS = 30  # 정규화 기준(1위 점수)
@@ -465,6 +468,87 @@ def fetch_available_platforms(country: str) -> list:
     return avail
 
 
+def sort_platforms(plats: list, order: dict) -> list:
+    """플랫폼 id 목록 — 중복 제거 후 앱의 OTT 순서(PLATFORMS)대로 정렬."""
+    out = []
+    for pid in plats or []:
+        if pid and pid not in out:
+            out.append(pid)
+    return sorted(out, key=lambda x: order.get(x, 99))
+
+
+def genre_counts(items: list) -> dict:
+    """목록(items)에서 장르별 작품 수(표시 장르 기준)."""
+    return {g["id"]: sum(1 for it in items if g["id"] in (it.get("genres") or [])) for g in GENRES}
+
+
+def fetch_genre_boost(code: str, lang: str, lists: dict, jw_code_by_pid: dict, catalog_platforms: dict,
+                      order: dict, sleep_s: float = 0.25) -> dict:
+    """목록("all"·OTT별)에서 20개가 안 되는 장르만 JustWatch 장르 필터로 상위 20개를 보조 수집.
+
+    반환: {listKey: {genreId: [item, ...]}} — 장르별 자체 순위(rank 1..N) 목록이며 기존 Top 100 목록은 건드리지 않는다.
+    목록 자체가 20개 미만이면(예: KR 쿠팡플레이 13개) 실제 제공 작품이 그 수뿐이므로 조회하지 않는다.
+    요청 수를 줄이기 위해 한 국가의 부족 장르들을 GraphQL alias 로 한 요청에 묶어 조회한다(429 방지).
+    """
+    plan: list[tuple[str, str | None, str]] = []
+    for key, items in lists.items():
+        if len(items) < GENRE_MIN_TITLES:
+            continue
+        counts = genre_counts(items)
+        for g in GENRES:
+            if counts[g["id"]] < GENRE_MIN_TITLES:
+                plan.append((key, jw_code_by_pid.get(key), g["id"]))
+    if not plan:
+        return {}
+
+    NODE = ("edges { node { objectId objectType "
+            "content(country: $country, language: $language) { title originalReleaseYear posterUrl shortDescription runtime genres { shortName } } "
+            "offers(country: $country, platform: WEB) { package { shortName } } } }")
+    by_genre: dict[str, dict] = {}
+    for start in range(0, len(plan), GENRE_BATCH_ALIASES):
+        chunk = plan[start:start + GENRE_BATCH_ALIASES]
+        parts = []
+        aliases = []
+        for idx, (key, jw_code, gid) in enumerate(chunk):
+            alias = f"g{idx}_{key}_{gid}".replace("-", "_")
+            aliases.append(alias)
+            pkgs = f', packages: ["{jw_code}"]' if (key != "all" and jw_code) else ""
+            parts.append(f"  {alias}: popularTitles(country: $country, language: $language, first: {GENRE_TOP_LIMIT}, "
+                         f"filter: {{genres: [\"{gid}\"]{pkgs}}}) {{ {NODE} }}")
+        query = "query($country: Country!, $language: Language!) {\n" + "\n".join(parts) + "\n}"
+        try:
+            data = jw_query(query, {"country": code, "language": lang})
+        except Exception as exc:  # noqa: BLE001
+            print(f"  ! {code} 장르 보강 배치 실패: {exc}", file=sys.stderr)
+            time.sleep(sleep_s)
+            continue
+        for (key, jw_code, gid), alias in zip(chunk, aliases):
+            edges = ((data.get(alias) or {}).get("edges")) or []
+            glist = []
+            for i, edge in enumerate(edges):
+                node = edge.get("node") or {}
+                it = normalize_jw_node(node, i + 1, lang)
+                if not it:
+                    continue
+                # JustWatch 장르 필터가 이 장르로 분류한 작품 — 표시 장르 3개 안에 반드시 gid 가 남게 한다.
+                if gid not in it["genres"]:
+                    it["genres"] = ([gid] + it["genres"])[:3]
+                plats = platforms_from_offers(node.get("offers") or [])
+                if not plats:
+                    plats = list(catalog_platforms.get(it["id"], []))
+                if key != "all":
+                    plats = [key] + plats
+                it["platforms"] = sort_platforms(plats, order)
+                it["desc"] = ""
+                it.pop("delta", None)
+                it.pop("isNew", None)
+                glist.append(it)
+            if glist:
+                by_genre.setdefault(key, {})[gid] = glist
+        time.sleep(sleep_s)
+    return by_genre
+
+
 def fetch_country(country: dict, sleep_s: float = 0.25) -> dict:
     code = country["code"]
     lang = country["lang"]
@@ -540,7 +624,11 @@ def fetch_country(country: dict, sleep_s: float = 0.25) -> dict:
         if key != "all":
             for it in items:
                 it["desc"] = ""
-    return {"platforms": [p["id"] for p, _ in avail_pairs], "lists": lists}
+
+    # 장르 필터 보강 — 기존 순위 목록은 그대로 두고, 20개가 안 되는 장르만 장르 전용 상위 20개를 따로 모은다.
+    jw_code_by_pid = {p["id"]: jc for p, jc in avail_pairs}
+    by_genre = fetch_genre_boost(code, lang, lists, jw_code_by_pid, catalog_platforms, order, sleep_s)
+    return {"platforms": [p["id"] for p, _ in avail_pairs], "lists": lists, "byGenre": by_genre}
 
 
 def apply_deltas(current: dict, last_run: dict | None, had_last_run: bool) -> None:
@@ -809,7 +897,7 @@ def build_rankings(current: dict, periods: dict, period_meta: dict, netflix: dic
     updated_kst = updated_at.astimezone(KST)
     data = {
         "schema": 1,
-        "appVersion": "1.0.2",
+        "appVersion": "1.0.3",
         "updatedAt": updated_at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "updatedAtKst": updated_kst.strftime("%Y-%m-%d %H:%M"),
         "intervalMinutes": 30,

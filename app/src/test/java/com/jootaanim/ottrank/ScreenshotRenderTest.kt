@@ -21,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Robolectric API 35 · 1080×1920(360×640dp xxhdpi)에서 검수용 스크린샷을 실제로 렌더해 PNG 로 저장한다.
- * 저장 위치: downloads/ott-rank-v1.0.2/screenshots/
+ * 저장 위치: downloads/ott-rank-v1.0.3/screenshots/
  *
  * v1.0.2 — 실기기와 같은 WindowInsets(statusBar 36dp · displayCutout 8dp · navigationBar 48dp)을 루트에
  * 주입하고, `_sim` 파일은 그 위에 시스템바(시계·신호·배터리·3버튼)를 시뮬레이션해 그려 겹침을 눈으로 검수한다.
@@ -52,7 +53,7 @@ class ScreenshotRenderTest {
             val env = System.getenv("SCREENSHOT_OUT_DIR")
             val candidates = listOfNotNull(
                 env?.takeIf { it.isNotBlank() }?.let { File(it) },
-                File("/workspace/downloads/ott-rank-v1.0.2/screenshots")
+                File("/workspace/downloads/ott-rank-v1.0.3/screenshots")
                     .takeIf { File("/workspace/downloads").isDirectory },
                 File("build/screenshots"),
             )
@@ -283,6 +284,63 @@ class ScreenshotRenderTest {
         assertNotNull(findTag(act.window.decorView, "period_note"))
         assertNotNull(findTag(act.window.decorView, "rank_card_1"))
         save(captureBitmap(act, simulateBars = true), "05_home_netflix_official_sim.png")
+    }
+
+    // ───────────────────────── v1.0.3 검수용 시뮬레이션 스크린샷 ─────────────────────────
+
+    /** 장르 트렌드 탭에서 대상 뷰가 화면 위쪽에 오도록 스크롤한다. */
+    private fun scrollToTag(act: MainActivity, tag: String) {
+        layoutFull(act)
+        val scroll = findTag(act.window.decorView, "page_scroll") as? android.widget.ScrollView ?: return
+        val target = findTag(act.window.decorView, tag) ?: return
+        var y = 0
+        var v: View? = target
+        while (v != null && v !== scroll) {
+            y += v.top
+            v = v.parent as? View
+        }
+        scroll.scrollTo(0, maxOf(0, y - 44 * 3))
+        idle()
+        layoutFull(act)
+    }
+
+    @Test
+    fun renderV103_simScreens_top100TvingVarietyAndGenreTab() {
+        val act = launchMain()
+        idle()
+        assumeTrue("v1.0.3 TOP 100 시드 필요", act.data.current["KR"]!!["all"]!!.size >= 100)
+        assumeTrue("v1.0.3 장르 보강(byGenre) 시드 필요", act.data.byGenre.isNotEmpty())
+        applyInsets(act)
+
+        // 03 — 홈 + 검색창 + WindowInsets(36/8/48dp) 회귀 없음 + TOP 100 헤더 + 첫 30개/더 보기
+        assertEquals("TOP 100", textOfTag(act, "list_heading"))
+        assertNotNull(findTag(act.window.decorView, "search_bar"))
+        assertNotNull(findTag(act.window.decorView, "search_input"))
+        assertNotNull(findTag(act.window.decorView, "load_more"))
+        assertTrue("제목이 상태바(36dp) 아래: ${absTop(act, "app_title")}", absTop(act, "app_title") >= 36 * 3)
+        save(captureBitmap(act, simulateBars = true), "03_home_with_search_sim.png")
+
+        // 01 — 한국 + TVING + 예능·리얼리티 필터 → 20건(TOP 20)이 한눈에
+        clickTag(act.window.decorView, "filter_platform")
+        clickTag(act.window.decorView, "opt_platform_tvk")
+        clickTag(act.window.decorView, "filter_genre")
+        clickTag(act.window.decorView, "opt_genre_rly")
+        assertEquals("tvk", act.platform)
+        assertEquals("rly", act.genre)
+        val expected = RankEngine.listFor(act.data, "KR", "tvk", "rly", "now").items
+        assertTrue("tvk+rly ${expected.size}건", expected.size >= 20)
+        assertEquals("TOP ${expected.size}", textOfTag(act, "list_heading"))
+        assertEquals(expected.size, findAllTags(act.window.decorView, "rank_card_").size)
+        save(captureBitmap(act, simulateBars = true), "01_tving_variety_sim.png")
+
+        // 02 — 장르 트렌드 탭(TVING) — 장르별 작품 수 막대·카드에 예능·리얼리티 표시
+        clickTag(act.window.decorView, "tab_genre")
+        assertNotNull(findTag(act.window.decorView, "genre_bar_rly"))
+        assertNotNull(findTag(act.window.decorView, "genre_card_rly"))
+        save(captureBitmap(act, simulateBars = true), "02_genre_tab_sim.png")
+        // 예능·리얼리티 카드(20개 · Top 3)가 보이도록 스크롤한 화면
+        scrollToTag(act, "genre_card_rly")
+        save(captureBitmap(act, simulateBars = true), "02b_genre_tab_variety_sim.png")
     }
 
     private fun textOfTag(act: MainActivity, tag: String): String {

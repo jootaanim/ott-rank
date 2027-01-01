@@ -3,7 +3,7 @@
 넷플릭스·디즈니+·티빙·웨이브·쿠팡플레이·왓챠·Prime Video·Apple TV+·HBO Max의
 **국가별(10개국) · OTT별 · 장르별 인기 순위**를 **30분마다** 갱신해 보여 주는 안드로이드 앱입니다.
 
-- 패키지명: `com.jootaanim.ottrank` · 버전 `1.0.2` (`versionCode 3`)
+- 패키지명: `com.jootaanim.ottrank` · 버전 `1.0.3` (`versionCode 4`)
 - 화면: ① 실시간 순위(프로그램명 검색 / 현재·1일·1주·1달·1년 / 국가·OTT·장르 필터 / 작품 상세) ② OTT 비교 ③ 장르 트렌드 ④ 설정·정보
 - 언어: en(기본), ko, ja, zh-TW, es, pt-BR, de, fr, id, vi (그 외 언어는 영어 폴백)
 - 수익화: 무료 + Google AdMob 배너 광고 전용 (앱 내 결제 기능 없음)
@@ -29,12 +29,12 @@ OTT 플랫폼들은 30분 단위로 갱신되는 공식 **시청률(%)** 을 외
 ## 수집기 (`tools/collect.py`)
 
 ```
-python3 tools/test_collect.py        # 단위 테스트 11개
+python3 tools/test_collect.py        # 단위 테스트 21개
 python3 tools/collect.py             # 1회 수집 (Netflix TSV 는 하루 1회만 내려받아 캐시)
 python3 tools/collect.py --force-netflix
 ```
 
-- `docs/data/rankings.json` — 앱이 30분마다 내려받는 최신 데이터(약 1.1 MB, gzip 183 KB)
+- `docs/data/rankings.json` — 앱이 30분마다 내려받는 최신 데이터(국가 TOP 100·OTT별 TOP 100·장르 보강 포함)
 - `docs/data/history/daily/YYYY-MM-DD.json` — 하루 단위 누적 스냅샷(30분 실행마다 갱신)
 - `docs/data/history/last_run.json` — 직전 실행 순위(▲/▼/NEW 변동 계산)
 - `docs/data/netflix_official.json` — Netflix Tudum 최신 주간 파싱 캐시(하루 1회 갱신)
@@ -47,8 +47,11 @@ python3 tools/collect.py --force-netflix
   - JustWatch 베트남(VN)은 주요 OTT 패키지가 없어(6개 소규모 패키지뿐) 캐나다(CA)로 대체했습니다.
 - **OTT(9)**: Netflix(`nfx`), Disney+(`dnp`), TVING(`tvk`), wavve(`wav`), Coupang Play(`cou`), Watcha(`wac`), Prime Video(`prv`/`amp`), Apple TV+(`atp`), HBO Max(`mxx`/`mxu`)
   - 나라마다 JustWatch 가 실제로 제공하는 패키지만 수집합니다(예: TVING·wavve·Coupang Play·Watcha 는 한국 / HBO Max 는 한국 제외 등).
-- **장르(12)**: 드라마(`drm`) · 액션·어드벤처(`act`) · 코미디(`cmy`) · 미스터리·스릴러(`trl`) · 로맨스(`rma`) · SF(`scf`) · 애니메이션(`ani`) · 다큐멘터리(`doc`) · 범죄(`crm`) · 판타지(`fnt`) · 리얼리티(`rly`) · 역사(`hst`)
+- **장르(12)**: 드라마(`drm`) · 액션·어드벤처(`act`) · 코미디(`cmy`) · 미스터리·스릴러(`trl`) · 로맨스(`rma`) · SF(`scf`) · 애니메이션(`ani`) · 다큐멘터리(`doc`) · 범죄(`crm`) · 판타지(`fnt`) · 예능·리얼리티(`rly`) · 역사(`hst`)
   - 앱의 장르 필터에는 '전체 · 영화 · 시리즈'도 포함됩니다.
+- **수집 수(v1.0.3)**: 국가 전체 `OVERALL_LIMIT = 100`, OTT별 `PLATFORM_LIMIT = 100` (JustWatch `first` 최대 100)
+  - 목록에 20개가 안 되는 장르는 `current[국가].byGenre[OTT][장르]` 에 그 장르의 JustWatch 상위 20개(`genres:[장르코드]`)를 따로 모아 **장르마다 최소 20개**가 보이게 합니다. 기존 Top 100 순위 목록은 그대로 둡니다.
+  - 장르 보강은 장르마다 따로 요청하지 않고 GraphQL alias 로 한 요청에 묶어 조회합니다(요청 수 절약). 카탈로그 자체가 20개 미만인 OTT(예: 한국 쿠팡플레이 13개)는 있는 만큼만 수집합니다.
 
 ## GitHub Actions
 

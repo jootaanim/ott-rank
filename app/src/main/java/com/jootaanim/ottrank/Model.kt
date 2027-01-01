@@ -76,6 +76,12 @@ data class RankingData(
     /** period("1d".."365d") -> country -> platformKey -> 목록 */
     val periods: Map<String, Map<String, Map<String, List<TitleItem>>>>,
     val netflix: NetflixData?,
+    /**
+     * 장르 필터 보강(v1.0.3) — country -> platformKey("all"|ott id) -> genreId -> 장르 전용 순위(상위 20).
+     * 목록에 20개가 안 되는 장르만 JustWatch 장르 필터로 따로 모은 것이다(기존 Top 100 목록은 그대로).
+     * 예전 데이터(byGenre 없음)는 비어 있어 기존처럼 current 목록을 장르로 걸러 보여 준다.
+     */
+    val byGenre: Map<String, Map<String, Map<String, List<TitleItem>>>> = emptyMap(),
 ) {
     val countryCodes: List<String> get() = countries.map { it.code }
 }
@@ -116,6 +122,7 @@ object RankingParser {
             }
         }
         val current = LinkedHashMap<String, Map<String, List<TitleItem>>>()
+        val byGenre = LinkedHashMap<String, Map<String, Map<String, List<TitleItem>>>>()
         root.optJSONObject("current")?.let { cur ->
             val codes = cur.keys()
             while (codes.hasNext()) {
@@ -129,6 +136,23 @@ object RankingParser {
                     lists[key] = parseItems(lobj.optJSONArray(key))
                 }
                 current[code] = lists
+                // 장르 필터 보강 목록(선택 필드 — 없으면 빈 맵)
+                val gAll = LinkedHashMap<String, Map<String, List<TitleItem>>>()
+                cobj.optJSONObject("byGenre")?.let { bg ->
+                    val gkeys = bg.keys()
+                    while (gkeys.hasNext()) {
+                        val key = gkeys.next()
+                        val gobj = bg.optJSONObject(key) ?: continue
+                        val gmap = LinkedHashMap<String, List<TitleItem>>()
+                        val gids = gobj.keys()
+                        while (gids.hasNext()) {
+                            val gid = gids.next()
+                            gmap[gid] = parseItems(gobj.optJSONArray(gid))
+                        }
+                        if (gmap.isNotEmpty()) gAll[key] = gmap
+                    }
+                }
+                if (gAll.isNotEmpty()) byGenre[code] = gAll
             }
         }
         val periods = LinkedHashMap<String, Map<String, Map<String, List<TitleItem>>>>()
@@ -212,6 +236,7 @@ object RankingParser {
             current = current,
             periods = periods,
             netflix = netflix,
+            byGenre = byGenre,
         )
     }
 
@@ -349,6 +374,14 @@ object RankEngine {
         else -> items.filter { it.genres.contains(genre) }
     }
 
+    /** 영화·시리즈 같은 형식이 아닌 실제 장르 id 인지. */
+    fun isDetailGenre(genre: String): Boolean =
+        genre != GENRE_ALL && genre != GENRE_MOVIE && genre != GENRE_SERIES
+
+    /** 장르별 목록(현재 기간) — byGenre 보강 목록이 있으면 그것, 없으면 기존 목록에서 걸러 낸다. 장르 트렌드 탭에서 쓴다. */
+    fun genreItems(data: RankingData, country: String, platform: String, genre: String, period: String = P_NOW): List<TitleItem> =
+        listFor(data, country, platform, genre, period).items
+
     private fun netflixKey(period: String): String? = when (period) {
         P_7D -> "week"
         P_30D -> "month"
@@ -358,6 +391,13 @@ object RankEngine {
 
     fun listFor(data: RankingData, country: String, platform: String, genre: String, period: String): RankResult {
         if (period == P_NOW) {
+            // 장르 필터 보강 목록(byGenre)이 있으면 그 장르 전용 순위(최대 20)를 보여 준다.
+            if (isDetailGenre(genre)) {
+                val boosted = data.byGenre[country]?.get(platform)?.get(genre)
+                if (!boosted.isNullOrEmpty()) {
+                    return RankResult(boosted, TitleItem.SRC_JW, partial = false, samples = 0, days = 0)
+                }
+            }
             val base = data.current[country]?.get(platform) ?: emptyList()
             return RankResult(filterByGenre(base, genre), TitleItem.SRC_JW, partial = false, samples = 0, days = 0)
         }

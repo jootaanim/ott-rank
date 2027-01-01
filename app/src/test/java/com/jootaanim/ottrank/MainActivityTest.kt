@@ -11,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -379,7 +380,7 @@ class MainActivityTest {
         assertNotNull(findTag(decor(act), "settings_default_country"))
         assertNotNull(findTag(decor(act), "btn_settings_contact"))
         assertNotNull(findTag(decor(act), "btn_settings_privacy"))
-        assertEquals("v1.0.2", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
+        assertEquals("v1.0.3", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
 
         clickTag(decor(act), "tab_rank")
         assertEquals(MainActivity.TAB_RANK, act.tab)
@@ -754,5 +755,107 @@ class MainActivityTest {
         assertTrue("입력 중 화면 전체를 다시 그리지 않아 같은 입력창을 유지", before === after)
         assertTrue("포커스 유지", after.hasFocus())
         assertEquals("시", after.text.toString())
+    }
+
+    // ───────────────────────── v1.0.3 TOP 100 · 더 보기 · 형식 칩 · 장르 보강 ─────────────────────────
+
+    @Test
+    fun home_top100Header_andLoadMoreRevealsAll100() {
+        val act = launchMain()
+        assumeTrue("v1.0.3 TOP 100 시드 필요", act.data.current["KR"]!!["all"]!!.size >= 100)
+        val total = act.data.current["KR"]!!["all"]!!.size
+        assertEquals("KR 전체 목록은 TOP 100", 100, total)
+        assertEquals("TOP 100", textOf(findTag(decor(act), "list_heading")))
+        // 처음엔 30개 + '더 보기 30 / 100' 버튼
+        assertEquals(30, findAllTags(decor(act), "rank_card_").size)
+        val more = findTag(decor(act), "load_more") as TextView
+        assertTrue("버튼 문구: ${more.text}", more.text.toString().contains("30 / 100"))
+        var shown = 30
+        while (findTag(decor(act), "load_more") != null) {
+            clickTag(decor(act), "load_more")
+            shown = minOf(shown + 30, total)
+            assertEquals(shown, findAllTags(decor(act), "rank_card_").size)
+        }
+        assertEquals(100, findAllTags(decor(act), "rank_card_").size)
+        assertNotNull("100위 카드", findTag(decor(act), "rank_card_100"))
+        // 필터를 바꾸면 다시 30개부터 보여 준다
+        clickTag(decor(act), "filter_platform")
+        clickTag(decor(act), "opt_platform_tvk")
+        assertEquals(30, findAllTags(decor(act), "rank_card_").size)
+        assertEquals("TOP 100", textOf(findTag(decor(act), "list_heading")))
+    }
+
+    @Test
+    fun tvingVarietyFilter_showsAtLeast20FromGenreBoost() {
+        val act = launchMain()
+        clickTag(decor(act), "filter_platform")
+        clickTag(decor(act), "opt_platform_tvk")
+        clickTag(decor(act), "filter_genre")
+        clickTag(decor(act), "opt_genre_rly")
+        assertEquals("tvk", act.platform)
+        assertEquals("rly", act.genre)
+        assumeTrue("v1.0.3 장르 보강 시드 필요", act.data.byGenre.isNotEmpty())
+        val expected = RankEngine.listFor(act.data, "KR", "tvk", "rly", "now").items
+        assertTrue("tvk+rly ${expected.size}건", expected.size >= 20)
+        assertTrue(expected.all { it.genres.contains("rly") })
+        assertEquals("TOP ${expected.size}", textOf(findTag(decor(act), "list_heading")))
+        // 20건은 페이지(30개) 안에 전부 보인다
+        assertEquals(expected.size, findAllTags(decor(act), "rank_card_").size)
+        assertTrue(texts(act).any { it.contains("예능·리얼리티") })
+        // 기존 TVING Top 100 순위 목록은 그대로(왜곡 없음)
+        assertEquals(100, act.data.current["KR"]!!["tvk"]!!.size)
+        assertEquals(listOf(1, 2, 3), act.data.current["KR"]!!["tvk"]!!.take(3).map { it.rank })
+    }
+
+    @Test
+    fun genreTrendTab_showsEveryGenreWith20OrMoreAndVarietyName() {
+        val act = launchMain()
+        assumeTrue("v1.0.3 장르 보강 시드 필요", act.data.byGenre.isNotEmpty())
+        clickTag(decor(act), "tab_genre")
+        clickTag(decor(act), "filter_platform")
+        clickTag(decor(act), "opt_platform_tvk")
+        // 장르별 작품 수 막대·카드가 12개 장르 모두 나온다
+        for (g in act.data.genres) {
+            assertNotNull("genre_bar_${g.id}", findTag(decor(act), "genre_bar_${g.id}"))
+            assertNotNull("genre_card_${g.id}", findTag(decor(act), "genre_card_${g.id}"))
+        }
+        val rlyCard = findTag(decor(act), "genre_card_rly")!!
+        val rlyTexts = ArrayList<String>()
+        collectTexts(rlyCard, rlyTexts)
+        assertTrue("rly 카드: $rlyTexts", rlyTexts.contains("예능·리얼리티"))
+        val rlyItems = RankEngine.genreItems(act.data, "KR", "tvk", "rly")
+        assertTrue("tvk rly ${rlyItems.size}", rlyItems.size >= 20)
+        for (g in act.data.genres) {
+            val n = RankEngine.genreItems(act.data, "KR", "tvk", g.id).size
+            assertTrue("tvk ${g.id} $n", n >= 20)
+        }
+    }
+
+    @Test
+    fun metaLine_showsFormatChipSeparateFromGenre_onCardsSearchAndDetail() {
+        val act = launchMain()
+        val first = act.data.current["KR"]!!["all"]!!.first()
+        // 카드 메타 줄 — 형식 칩(TV/영화)이 장르와 분리되어 보인다
+        val chip = findTag(decor(act), "format_chip_1") as TextView
+        assertEquals(if (first.isMovie) "영화" else "TV", chip.text.toString())
+        val cardTexts = ArrayList<String>()
+        collectTexts(findTag(decor(act), "rank_card_1")!!, cardTexts)
+        assertFalse("카드에 '시리즈'가 형식으로 표기되지 않는다: $cardTexts", cardTexts.contains("시리즈"))
+        assertTrue(cardTexts.contains("TV") || cardTexts.contains("영화"))
+        // 상세 시트에도 같은 형식 칩
+        clickTag(decor(act), "rank_card_1")
+        val detailChip = findTag(decor(act), "detail_format_chip") as TextView
+        assertEquals(chip.text.toString(), detailChip.text.toString())
+        clickTag(decor(act), "detail_close")
+        // 검색 결과 카드에도 같은 형식 칩
+        val input = findTag(decor(act), "search_input") as EditText
+        input.setText(first.title)
+        idle()
+        assertNotNull(findTag(decor(act), "search_result_card_0"))
+        val searchChip = findTag(decor(act), "search_format_chip_0") as TextView
+        assertEquals(chip.text.toString(), searchChip.text.toString())
+        val searchTexts = ArrayList<String>()
+        collectTexts(findTag(decor(act), "search_result_card_0")!!, searchTexts)
+        assertFalse(searchTexts.contains("시리즈"))
     }
 }

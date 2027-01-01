@@ -35,7 +35,7 @@
     <string name="genre_doc">다큐멘터리</string>
     <string name="genre_crm">범죄</string>
     <string name="genre_fnt">판타지</string>
-    <string name="genre_rly">리얼리티</string>
+    <string name="genre_rly">예능·리얼리티</string>
     <string name="genre_hst">역사</string>
     <string name="search_placeholder">프로그램명·영화 제목 검색</string>
     <string name="search_results_count">검색 결과 %1$d건</string>
@@ -45,7 +45,8 @@
     <string name="search_best_rank">최고 %1$d위</string>
     <string name="search_icon_desc">검색</string>
     <string name="type_movie">영화</string>
-    <string name="type_series">시리즈</string>
+    <string name="type_series">TV</string>
+    <string name="load_more">더 보기 · %1$d / %2$d</string>
     <string name="badge_new">NEW</string>
     <string name="note_partial">수집 %1$d일차 — %2$d/%3$d일 누적 중</string>
     <string name="note_netflix_week">Netflix 공식 Top 10 · %1$s 주</string>
@@ -63,9 +64,9 @@
     <string name="compare_platform_title">OTT별 1~3위</string>
     <string name="compare_country_title">국가별 1위 비교</string>
     <string name="compare_no_data">이 국가에는 이 OTT 순위가 없어요</string>
-    <string name="genre_share_title">장르 비중</string>
+    <string name="genre_share_title">장르별 작품 수</string>
     <string name="genre_top_title">장르별 인기 Top 3</string>
-    <string name="genre_share_basis">현재 %1$s 상위 %2$d개 작품의 장르 비중</string>
+    <string name="genre_share_basis">현재 %1$s · %2$d개 장르별 인기 작품 수</string>
     <string name="genre_titles_count">%1$d개</string>
     <string name="settings_title">설정</string>
     <string name="settings_sub">앱 설정</string>

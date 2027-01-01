@@ -86,6 +86,106 @@ class HelperTest(unittest.TestCase):
         for g in ["drm", "act", "cmy", "trl", "rma", "scf", "ani", "doc", "crm", "fnt", "rly", "hst"]:
             self.assertIn(g, collect.GENRE_IDS)
 
+    def test_v103_rly_is_named_variety_and_reality(self):
+        rly = [g for g in collect.GENRES if g["id"] == "rly"][0]
+        self.assertEqual(rly["nameEn"], "Variety & Reality")
+        self.assertEqual(rly["nameKo"], "예능·리얼리티")
+
+    def test_v103_collects_top100_and_genre_minimum_20(self):
+        self.assertGreaterEqual(collect.OVERALL_LIMIT, 100)
+        self.assertGreaterEqual(collect.PLATFORM_LIMIT, 100)
+        self.assertEqual(collect.OVERALL_LIMIT, 100)
+        self.assertEqual(collect.PLATFORM_LIMIT, 100)
+        self.assertGreaterEqual(collect.GENRE_MIN_TITLES, 20)
+        self.assertGreaterEqual(collect.GENRE_TOP_LIMIT, 20)
+
+
+def _item(i: int, genres: list) -> dict:
+    return {
+        "id": str(i), "title": f"T{i}", "year": 2020, "type": "S", "genres": genres,
+        "poster": "p", "desc": "", "rank": i,
+    }
+
+
+class GenreBoostTest(unittest.TestCase):
+    def _fake_jw(self, calls: list):
+        """alias 로 묶인 장르 보강 쿼리를 흉내 낸다 — 각 alias 마다 10개(장르 20개 미만)를 돌려준다."""
+        import re as _re
+
+        def fake(query, variables):
+            calls.append(query)
+            out = {}
+            for m in _re.finditer(r"(g\d+_[a-z]+_[a-z]+): popularTitles\(.*?filter: \{genres: \[\"([a-z]+)\"\]", query):
+                alias, gid = m.group(1), m.group(2)
+                edges = []
+                for i in range(10):
+                    node = {
+                        "objectId": 1000 + i, "objectType": "SHOW",
+                        "content": {
+                            "title": f"{gid}-{i}", "originalReleaseYear": 2024,
+                            "posterUrl": "/poster/1/{profile}/p.{format}", "shortDescription": "d",
+                            "genres": [{"shortName": "drm"}],
+                        },
+                        "offers": [{"package": {"shortName": "tvk"}}],
+                    }
+                    edges.append({"node": node})
+                out[alias] = {"edges": edges}
+            return out
+
+        return fake
+
+    def test_deficit_genres_are_boosted_to_20_with_genre_tag_and_rank(self):
+        # tvk: drm 25개(≥20, 보강 불필요)·rly 1개·doc 0개 → rly, doc 등 20개 미만 장르만 보강 대상
+        items = [_item(i, ["drm"]) for i in range(1, 26)]
+        items.append(_item(26, ["drm", "rly"]))
+        items = [dict(x, rank=i + 1) for i, x in enumerate(items)]
+        calls = []
+        with mock.patch.object(collect, "jw_query", side_effect=self._fake_jw(calls)):
+            boost = collect.fetch_genre_boost(
+                "KR", "ko", {"tvk": items}, {"tvk": "tvk"},
+                {str(1000 + i): ["tvk"] for i in range(10)}, {"tvk": 2}, sleep_s=0.0,
+            )
+        self.assertIn("tvk", boost)
+        # drm 은 25개로 충분 → 보강 안 함
+        self.assertNotIn("drm", boost["tvk"])
+        # 20개 미만인 11개 장르만 보강
+        for gid in collect.GENRE_IDS:
+            if gid == "drm":
+                continue
+            self.assertIn(gid, boost["tvk"])
+            glist = boost["tvk"][gid]
+            self.assertEqual(len(glist), 10)
+            self.assertEqual([x["rank"] for x in glist], list(range(1, 11)))
+            # JustWatch 장르 필터가 고른 작품은 표시 장르 3개 안에 반드시 그 장르가 남는다
+            for it in glist:
+                self.assertIn(gid, it["genres"])
+                self.assertLessEqual(len(it["genres"]), 3)
+                self.assertEqual(it["platforms"][0], "tvk")
+                self.assertNotIn("delta", it)
+                self.assertEqual(it["desc"], "")
+        # GraphQL alias 로 묶어 요청 수를 줄인다(장르 수보다 훨씬 적은 요청)
+        self.assertLessEqual(len(calls), 2)
+
+    def test_small_catalog_under_20_is_not_queried(self):
+        calls = []
+        with mock.patch.object(collect, "jw_query", side_effect=self._fake_jw(calls)):
+            boost = collect.fetch_genre_boost(
+                "KR", "ko", {"cou": [_item(i, ["drm"]) for i in range(1, 14)]},
+                {"cou": "cou"}, {}, {"cou": 4}, sleep_s=0.0,
+            )
+        self.assertEqual(boost, {})
+        self.assertEqual(calls, [])
+
+    def test_list_with_all_genres_at_20_makes_no_request(self):
+        # 12개 장르가 저마다 20개씩 겹치도록 20개 작품에 12개 장르를 모두 싣는다
+        all_genres = [g["id"] for g in collect.GENRES]
+        items = [_item(i, list(all_genres)) for i in range(1, 21)]
+        calls = []
+        with mock.patch.object(collect, "jw_query", side_effect=self._fake_jw(calls)):
+            boost = collect.fetch_genre_boost("KR", "ko", {"all": items}, {}, {}, {"all": 0}, sleep_s=0.0)
+        self.assertEqual(boost, {})
+        self.assertEqual(calls, [])
+
 
 class HistoryTest(unittest.TestCase):
     def _current(self, ranks):

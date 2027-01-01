@@ -35,8 +35,8 @@ android {
         applicationId = "com.jootaanim.ottrank"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
         // Google AdMob 앱 ID — 실제 앱 ID 발급 전까지 Google 공식 테스트 앱 ID를 사용한다.
         // (운영자 psdus0331@gmail.com 계정에 새 앱·banner_main 단위를 발급받으면 이 값과
         //  strings.xml 의 admob_banner_unit_id 를 실제 값으로 교체한다.)

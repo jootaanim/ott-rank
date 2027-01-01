@@ -45,8 +45,12 @@ class MainActivity : AppCompatActivity() {
     internal var genre: String = RankEngine.GENRE_ALL
     internal var loading: Boolean = false
     internal var bannerLoaded: Boolean = false
-    /** 실시간 순위 홈 탭 — 프로그램명 검색어(입력 중이면 필터와 무관하게 국가 전체 목록에서 검색). */
+    /** 프로그램명 검색어(입력 중이면 필터와 무관하게 국가 전체 목록에서 검색). */
     internal var searchQuery: String = ""
+    /** 순위 목록을 한 번에 보여 줄 개수 — '더 보기'로 30개씩 늘려 TOP 100까지 본다. */
+    internal var rankVisibleCount: Int = RANK_PAGE_SIZE
+    /** 현재 순위 목록의 국가·OTT·장르·기간 키 — 바뀌면 보이는 개수를 30개로 되돌린다. */
+    internal var rankListKey: String = ""
 
     // 오버레이(작품 상세 · 필터 선택) 상태
     internal var sheetKind: String? = null
@@ -549,5 +553,6 @@ class MainActivity : AppCompatActivity() {
 
         const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+        const val RANK_PAGE_SIZE = 30
     }
 }

@@ -35,7 +35,7 @@
     <string name="genre_doc">Documentaire</string>
     <string name="genre_crm">Policier</string>
     <string name="genre_fnt">Fantastique</string>
-    <string name="genre_rly">Téléréalité</string>
+    <string name="genre_rly">Divertissement et téléréalité</string>
     <string name="genre_hst">Histoire</string>
     <string name="search_placeholder">Rechercher programmes et films</string>
     <string name="search_results_count">%1$d résultats</string>
@@ -45,7 +45,8 @@
     <string name="search_best_rank">Meilleur n° %1$d</string>
     <string name="search_icon_desc">Rechercher</string>
     <string name="type_movie">Film</string>
-    <string name="type_series">Série</string>
+    <string name="type_series">TV</string>
+    <string name="load_more">Voir plus · %1$d / %2$d</string>
     <string name="badge_new">NOUVEAU</string>
     <string name="note_partial">Jour %1$d de collecte — cumul en cours (%2$d sur %3$d jours)</string>
     <string name="note_netflix_week">Top 10 officiel Netflix · semaine du %1$s</string>
@@ -63,9 +64,9 @@
     <string name="compare_platform_title">Top 3 par OTT</string>
     <string name="compare_country_title">N°1 par pays</string>
     <string name="compare_no_data">Pas de classement pour cet OTT dans ce pays</string>
-    <string name="genre_share_title">Répartition par genre</string>
+    <string name="genre_share_title">Titres par genre</string>
     <string name="genre_top_title">Top 3 par genre</string>
-    <string name="genre_share_basis">Part des genres parmi les %2$d meilleurs titres sur %1$s</string>
+    <string name="genre_share_basis">Sur %1$s · titres par genre (%2$d genres)</string>
     <string name="genre_titles_count">%1$d titres</string>
     <string name="settings_title">Paramètres</string>
     <string name="settings_sub">Paramètres de l’application</string>

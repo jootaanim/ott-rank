@@ -81,13 +81,9 @@ internal fun MainActivity.buildCompareScreen(): View {
                 },
                 matchWrap(),
             )
-            val fmeta = ArrayList<String>()
-            if (first.year > 0) fmeta.add(first.year.toString())
-            fmeta.add(getString(if (first.isMovie) R.string.type_movie else R.string.type_series))
-            first.genres.firstOrNull()?.let { fmeta.add(getString(RankEngine.genreLabelRes(it))) }
             fmid.addView(
-                styledText(fmeta.joinToString(" · "), 11.5f, p.textSecondary).apply { setPadding(0, dp(3f), 0, 0) },
-                matchWrap(),
+                metaLine(first, 11.5f, includeGenre = true, chipTag = "compare_format_chip"),
+                matchWrap().apply { topMargin = dp(3f) },
             )
             firstRow.addView(fmid, LinearLayout.LayoutParams(0, WRAP, 1f))
             firstRow.addView(

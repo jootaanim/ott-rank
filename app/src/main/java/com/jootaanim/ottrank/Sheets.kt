@@ -81,14 +81,9 @@ private fun MainActivity.buildDetailSheet(): View {
         },
         matchWrap(),
     )
-    val meta = ArrayList<String>()
-    if (item.year > 0) meta.add(item.year.toString())
-    meta.add(getString(if (item.isMovie) R.string.type_movie else R.string.type_series))
     info.addView(
-        styledText(meta.joinToString(" · "), 12.5f, p.textSecondary).apply {
-            setPadding(0, dp(5f), 0, 0)
-        },
-        matchWrap(),
+        metaLine(item, 12.5f, includeGenre = false, chipTag = "detail_format_chip"),
+        matchWrap().apply { topMargin = dp(5f) },
     )
     val rankRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
