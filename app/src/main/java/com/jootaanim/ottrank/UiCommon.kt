@@ -99,7 +99,7 @@ internal fun MainActivity.filterRow(showPlatform: Boolean = true, showGenre: Boo
     val platformText = RankEngine.platformName(data, platform, getString(R.string.filter_all))
     val genreText = getString(RankEngine.genreLabelRes(genre))
 
-    fun filterButton(label: String, value: String, tagName: String, weight: Float, onClick: () -> Unit): View {
+    fun filterButton(label: String, value: String, tagName: String, weight: Float, valueSp: Float = 13f, onClick: () -> Unit): View {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -112,7 +112,7 @@ internal fun MainActivity.filterRow(showPlatform: Boolean = true, showGenre: Boo
             setOnClickListener { onClick() }
         }
         col.addView(styledText(label, 10.5f, p.textMuted, medium = true))
-        val v = styledText("$value ▾", 13f, p.text, bold = true).apply {
+        val v = styledText("$value ▾", valueSp, p.text, bold = true).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setPadding(0, dp(2f), 0, 0)
@@ -122,26 +122,49 @@ internal fun MainActivity.filterRow(showPlatform: Boolean = true, showGenre: Boo
         return col
     }
 
-    var total = 0f
-    if (true) total += 1.25f
-    if (showPlatform) total += 1f
-    if (showGenre) total += 1f
+    // v1.0.3 — 필터 값이 길어도('예능·리얼리티', 'Coupang Play' 등) 잘리지 않게
+    // 실제 글자 폭을 재서 칩 너비를 나누고, 다 안 들어가면 값 글자 크기를 단계적으로 줄인다.
+    val density = resources.displayMetrics.density
+    val scaled = resources.displayMetrics.scaledDensity
+    fun valueWidthDp(text: String, sp: Float): Float {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.typeface = boldTypeface()
+        paint.textSize = sp * scaled
+        return paint.measureText("$text ▾") / density
+    }
+    val chipPadDp = 22f
+    val values = ArrayList<String>()
+    values.add(countryText)
+    if (showPlatform) values.add(platformText)
+    if (showGenre) values.add(genreText)
+    val availableDp = resources.displayMetrics.widthPixels / density - 40f - 8f * (values.size - 1)
+    var valueSp = 13f
+    fun neededWidths(sp: Float): List<Float> = values.map { maxOf(46f, valueWidthDp(it, sp) + chipPadDp) }
+    var widths = neededWidths(valueSp)
+    while (valueSp > 9.5f && widths.sum() > availableDp) {
+        valueSp -= 0.5f
+        widths = neededWidths(valueSp)
+    }
+    var wi = 0
+    val countryWeight = widths[wi++]
+    val platformWeight = if (showPlatform) widths[wi++] else 1f
+    val genreWeight = if (showGenre) widths[wi++] else 1f
 
-    val countryBtn = filterButton(getString(R.string.filter_country), countryText, "filter_country", 1.25f) {
+    val countryBtn = filterButton(getString(R.string.filter_country), countryText, "filter_country", countryWeight, valueSp) {
         openFilterSheet("country")
     }
-    row.addView(countryBtn, LinearLayout.LayoutParams(0, dp(56f), 1.25f))
+    row.addView(countryBtn, LinearLayout.LayoutParams(0, dp(56f), countryWeight))
     if (showPlatform) {
-        val btn = filterButton(getString(R.string.filter_platform), platformText, "filter_platform", 1f) {
+        val btn = filterButton(getString(R.string.filter_platform), platformText, "filter_platform", platformWeight, valueSp) {
             openFilterSheet("platform")
         }
-        row.addView(btn, LinearLayout.LayoutParams(0, dp(56f), 1f).apply { leftMargin = dp(8f) })
+        row.addView(btn, LinearLayout.LayoutParams(0, dp(56f), platformWeight).apply { leftMargin = dp(8f) })
     }
     if (showGenre) {
-        val btn = filterButton(getString(R.string.filter_genre), genreText, "filter_genre", 1f) {
+        val btn = filterButton(getString(R.string.filter_genre), genreText, "filter_genre", genreWeight, valueSp) {
             openFilterSheet("genre")
         }
-        row.addView(btn, LinearLayout.LayoutParams(0, dp(56f), 1f).apply { leftMargin = dp(8f) })
+        row.addView(btn, LinearLayout.LayoutParams(0, dp(56f), genreWeight).apply { leftMargin = dp(8f) })
     }
     return row
 }

@@ -299,7 +299,7 @@ class ScreenshotRenderTest {
             y += v.top
             v = v.parent as? View
         }
-        scroll.scrollTo(0, maxOf(0, y - 44 * 3))
+        scroll.scrollTo(0, maxOf(0, y - 14 * 3))
         idle()
         layoutFull(act)
     }
@@ -333,14 +333,14 @@ class ScreenshotRenderTest {
         assertEquals(expected.size, findAllTags(act.window.decorView, "rank_card_").size)
         save(captureBitmap(act, simulateBars = true), "01_tving_variety_sim.png")
 
-        // 02 — 장르 트렌드 탭(TVING) — 장르별 작품 수 막대·카드에 예능·리얼리티 표시
+        // 02 — 장르 트렌드 탭(TVING) — 장르별 작품 수 막대·카드(12개 장르 모두 20개 이상)
         clickTag(act.window.decorView, "tab_genre")
         assertNotNull(findTag(act.window.decorView, "genre_bar_rly"))
         assertNotNull(findTag(act.window.decorView, "genre_card_rly"))
-        save(captureBitmap(act, simulateBars = true), "02_genre_tab_sim.png")
-        // 예능·리얼리티 카드(20개 · Top 3)가 보이도록 스크롤한 화면
+        save(captureBitmap(act, simulateBars = true), "02_genre_tab_top_sim.png")
+        // 예능·리얼리티 카드(20개 · Top 3)가 보이도록 스크롤한 장르 트렌드 탭
         scrollToTag(act, "genre_card_rly")
-        save(captureBitmap(act, simulateBars = true), "02b_genre_tab_variety_sim.png")
+        save(captureBitmap(act, simulateBars = true), "02_genre_tab_sim.png")
     }
 
     private fun textOfTag(act: MainActivity, tag: String): String {
