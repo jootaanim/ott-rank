@@ -711,7 +711,8 @@ class EndToEndTest(unittest.TestCase):
                  mock.patch.object(collect, "http_get_text", side_effect=[NetflixTest.GLOBAL, NetflixTest.COUNTRIES]):
                 rc = collect.main(["--out", str(out_dir), "--seed-out", str(seed),
                                    "--netflix-cache", str(cache), "--poster-cache", str(poster_cache),
-                                   "--skip-poster-search", "--force-netflix"])
+                                   "--skip-poster-search", "--force-netflix",
+                                   "--now", "2027-01-01T04:30:00Z"])
             self.assertEqual(rc, 0)
             data = json.loads((out_dir / "rankings.json").read_text(encoding="utf-8"))
             self.assertEqual(data["schema"], 1)
@@ -729,8 +730,8 @@ class EndToEndTest(unittest.TestCase):
             self.assertTrue((out_dir / "history" / "daily").is_dir())
             self.assertTrue((out_dir / "history" / "last_run.json").is_file())
             # v1.0.7 — 연도별 아카이브 파일·index 와 rankings.json 의 archiveYears/archiveMeta
-            # (첫 실행은 --now 없이 지금 시각 기준 — 오늘 날짜(KST)의 연도에 기록된다)
-            today_kst = dt.datetime.now(dt.timezone.utc).astimezone(collect.KST).date()
+            # (첫 실행은 --now 2027-01-01 KST 고정 시각 — 실제 시계와 무관하게 2027-01-01 기록이 된다)
+            today_kst = dt.date(2027, 1, 1)
             yr = today_kst.year
             yearly_dir = out_dir / "history" / "yearly"
             self.assertTrue((yearly_dir / "index.json").is_file())
@@ -765,7 +766,7 @@ class EndToEndTest(unittest.TestCase):
                 rc2 = collect.main(["--out", str(out_dir), "--seed-out", str(seed),
                                     "--netflix-cache", str(cache), "--poster-cache", str(poster_cache),
                                     "--skip-poster-search", "--skip-netflix",
-                                    "--now", "2027-01-01T04:30:00Z"])
+                                    "--now", "2027-01-02T04:30:00Z"])
             self.assertEqual(rc2, 0)
             data2 = json.loads((out_dir / "rankings.json").read_text(encoding="utf-8"))
             top = data2["current"]["KR"]["lists"]["nfx"]
@@ -775,7 +776,7 @@ class EndToEndTest(unittest.TestCase):
             self.assertIsNone(top[2]["delta"])
             self.assertTrue(top[2]["isNew"])
             self.assertEqual(data2["periodMeta"]["1d"]["samples"], 1)
-            # 두 번째 실행(2027-01-01 KST)은 2027 아카이브를 2일(01-01 · 01-02) 기록으로 다시 만든다
+            # 두 번째 실행(2027-01-02 KST)은 2027 아카이브를 2일(01-01 · 01-02) 기록으로 다시 만든다
             yidx2 = json.loads((yearly_dir / "index.json").read_text(encoding="utf-8"))
             self.assertEqual(yidx2["years"], [2027])
             self.assertEqual(yidx2["meta"]["2027"]["days"], 2)
