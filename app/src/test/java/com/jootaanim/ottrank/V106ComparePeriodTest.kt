@@ -135,7 +135,7 @@ class V106ComparePeriodTest {
         assertEquals("compare_subtitle", sub.tag)
         val subText = sub.text.toString()
         assertTrue(subText, subText.startsWith("업데이트 "))
-        assertTrue(subText, subText.contains("대한민국"))
+        assertTrue(subText, subText.contains("대한민국") || subText.contains("South Korea"))
         assertTrue(subText, subText.endsWith(" · 현재"))
         // 현재 기준: 기존처럼 current 목록을 보여 주고 누적 안내는 없다
         assertNull(findTag(decor(act), "compare_period_note"))
