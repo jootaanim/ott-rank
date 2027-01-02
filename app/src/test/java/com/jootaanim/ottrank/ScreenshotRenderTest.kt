@@ -33,7 +33,12 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Robolectric API 35 · 1080×1920(360×640dp xxhdpi)에서 검수용 스크린샷을 실제로 렌더해 PNG 로 저장한다.
- * 저장 위치: downloads/ott-rank-v1.0.6/screenshots/
+ * 저장 위치: downloads/ott-rank-v1.0.7/screenshots/
+ *
+ * v1.0.7 — `01_year_dropdown_closed.png` (기간 칩 줄 오른쪽 끝의 컴팩트 `연도 ▾` — 추가 행 없음) ·
+ * `02_year_dropdown_open.png` (눌러서 아래로 펼쳐진 연도 목록: 현재 (실시간·기간) + 2027년 (2일 기록)) ·
+ * `03_archive_2027.png` (2027년 선택 — `2027년 연간 누적 순위 · 2일 기록` + 연간 TOP 100) ·
+ * `04_archive_2027_netflix.png` (2027년 · OTT=Netflix).
  *
  * v1.0.6 — `01_compare_now.png` (OTT 비교 · 현재 기준) · `02_compare_1d.png` (OTT 비교 · 1일 기준) ·
  * `03_compare_7d.png` (OTT 비교 · 1주 기준 + 누적 안내) · `04_settings.png` (규칙 16 — 헤더 부제 없는 설정 탭).
@@ -60,7 +65,7 @@ class ScreenshotRenderTest {
             val env = System.getenv("SCREENSHOT_OUT_DIR")
             val candidates = listOfNotNull(
                 env?.takeIf { it.isNotBlank() }?.let { File(it) },
-                File("/workspace/downloads/ott-rank-v1.0.6/screenshots")
+                File("/workspace/downloads/ott-rank-v1.0.7/screenshots")
                     .takeIf { File("/workspace/downloads").isDirectory },
                 File("build/screenshots"),
             )
@@ -352,6 +357,63 @@ class ScreenshotRenderTest {
         assertTrue(texts.contains("설정"))
         assertFalse("설정 헤더 부제 제거", texts.any { it == "앱 설정" })
         save(captureBitmap(act, simulateBars = true), "04_settings.png")
+    }
+
+    // ───────────────────────── v1.0.7 검수용 시뮬레이션 스크린샷 ─────────────────────────
+
+    @Test
+    fun renderV107_simScreens_yearDropdownAndArchive() {
+        val act = launchMain()
+        idle()
+        applyInsets(act)
+        assumeTrue("연도 아카이브 시드 필요", act.data.archiveYears.contains(2027))
+        assumeTrue("365일 누적 시드 필요", act.data.periods["365d"]?.get("KR")?.get("all")?.isNotEmpty() == true)
+
+        // 01 — 닫힌 상태: 기간 칩 줄 오른쪽 끝의 컴팩트 `연도 ▾` (추가 행 없음)
+        assertNotNull(findTag(act.window.decorView, "btn_year"))
+        assertEquals("연도 ▾", textOfTag(act, "btn_year"))
+        assertNull("닫힘 상태에는 목록이 없다", findTag(act.window.decorView, "year_dropdown"))
+        assertNotNull(findTag(act.window.decorView, "rank_card_1"))
+        save(captureBitmap(act, simulateBars = true), "01_year_dropdown_closed.png")
+
+        // 02 — 눌러서 아래로 펼친 연도 목록: `현재 (실시간·기간)` + `2027년 (2일 기록)`
+        clickTag(act.window.decorView, "btn_year")
+        layoutFull(act)
+        assertNotNull(findTag(act.window.decorView, "year_dropdown"))
+        assertNotNull(findTag(act.window.decorView, "year_option_now"))
+        assertNotNull(findTag(act.window.decorView, "year_option_2027"))
+        assertEquals("2027년", textOfTag(act, "year_option_2027_label"))
+        assertEquals("2일 기록", textOfTag(act, "year_option_2027_sub"))
+        save(captureBitmap(act, simulateBars = true), "02_year_dropdown_open.png")
+
+        // 03 — 2027년 선택: `2027년 연간 누적 순위 · 2일 기록` + 연간 누적 TOP 100 목록
+        clickTag(act.window.decorView, "year_option_2027")
+        layoutFull(act)
+        assertEquals("2027년 ▾", textOfTag(act, "btn_year"))
+        assertEquals("2027년 연간 누적 순위 · 2일 기록", textOfTag(act, "archive_subtitle"))
+        assertEquals("TOP 100", textOfTag(act, "list_heading"))
+        assertNotNull(findTag(act.window.decorView, "rank_card_1"))
+        val firstArchive = act.data.periods["365d"]!!["KR"]!!["all"]!!.first().title
+        assertTrue(
+            "2027년 1위($firstArchive) 카드",
+            findAllTexts(findTag(act.window.decorView, "rank_card_1") as ViewGroup).any { it.contains(firstArchive) },
+        )
+        save(captureBitmap(act, simulateBars = true), "03_archive_2027.png")
+
+        // 04 — 2027년 · OTT=Netflix: 연간 넷플릭스 순위
+        clickTag(act.window.decorView, "filter_platform")
+        clickTag(act.window.decorView, "opt_platform_nfx")
+        layoutFull(act)
+        assertEquals("2027", act.archiveYear?.toString())
+        assertNotNull(findTag(act.window.decorView, "archive_subtitle"))
+        save(captureBitmap(act, simulateBars = true), "04_archive_2027_netflix.png")
+
+        // 05 — 기간 칩을 누르면 아카이브가 닫히고 실시간 순위로 복귀
+        clickTag(act.window.decorView, "period_now")
+        layoutFull(act)
+        assertNull(act.archiveYear)
+        assertEquals("연도 ▾", textOfTag(act, "btn_year"))
+        assertNull(findTag(act.window.decorView, "archive_subtitle"))
     }
 
     private fun decor(act: MainActivity): View = act.window.decorView

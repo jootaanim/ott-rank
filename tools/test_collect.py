@@ -588,6 +588,108 @@ class PosterMatchTest(unittest.TestCase):
             self.assertEqual(collect.search_jw_poster("Unknown", "KR", sleep_s=0.0), {})
 
 
+class YearlyArchiveTest(unittest.TestCase):
+    """v1.0.7 — 연도별 과거 순위 아카이브(history/yearly/{YYYY}.json · index.json)."""
+
+    def _write_daily(self, hist: Path, day: str, lists: dict, code: str = "KR") -> None:
+        (hist / "daily").mkdir(parents=True, exist_ok=True)
+        (hist / "daily" / f"{day}.json").write_text(
+            json.dumps({"date": day, "runs": 1, "countries": {code: lists}}), encoding="utf-8"
+        )
+
+    def _rec(self, pts: float, title: str, genre: str = "drm") -> dict:
+        return {"t": title, "y": 2020, "ty": "S", "g": [genre], "p": "p", "pl": ["nfx"],
+                "pts": pts, "n": 1, "best": 1}
+
+    def test_aggregate_year_ranks_by_average_points_and_keeps_shape(self):
+        with tempfile.TemporaryDirectory() as td:
+            hist = Path(td)
+            self._write_daily(hist, "2027-01-01", {
+                "all": {"1": self._rec(30, "A"), "2": self._rec(29, "B")},
+                "nfx": {"1": self._rec(30, "A")},
+                "bg:rly": {"1": self._rec(30, "A", "rly")},
+                "bg:nfx:drm": {"1": self._rec(30, "A")},
+            })
+            self._write_daily(hist, "2027-01-02", {
+                "all": {"1": self._rec(29, "A"), "2": self._rec(30, "B")},
+                "nfx": {"1": self._rec(29, "A")},
+                "bg:rly": {"1": self._rec(29, "A", "rly")},
+                "bg:nfx:drm": {"1": self._rec(29, "A")},
+            })
+            paths = sorted((hist / "daily").glob("2027-*.json"))
+            countries = collect.aggregate_year(paths, ["KR", "US"])
+            self.assertEqual(set(countries.keys()), {"KR", "US"})
+            kr = countries["KR"]
+            self.assertEqual(sorted(k for k in kr.keys() if k != "byGenre"), ["all", "nfx"])
+            self.assertEqual(len(kr["all"]), 2)
+            # A·B 평균 동률(29.5) → 최고 순위 동률 → id 순 → A(1) then B(2)
+            self.assertEqual([x["id"] for x in kr["all"]], ["1", "2"])
+            self.assertEqual(kr["all"][0]["score"], 98)          # 29.5/30*100
+            self.assertEqual(kr["all"][0]["samples"], 2)
+            self.assertEqual(kr["all"][0]["rank"], 1)
+            self.assertEqual(kr["all"][0]["title"], "A")
+            self.assertEqual(kr["byGenre"]["all"]["rly"][0]["title"], "A")
+            self.assertEqual(kr["byGenre"]["nfx"]["drm"][0]["id"], "1")
+            # daily 가 없는 나라(US)는 빈 항목
+            self.assertEqual(countries["US"], {})
+
+    def test_build_yearly_archives_multiyear_rollover_2027_and_2028(self):
+        with tempfile.TemporaryDirectory() as td:
+            hist = Path(td)
+            self._write_daily(hist, "2027-12-30", {"all": {"1": self._rec(30, "OldTop")}})
+            self._write_daily(hist, "2027-12-31", {"all": {"1": self._rec(30, "OldTop"), "2": self._rec(10, "OldTwo")}})
+            self._write_daily(hist, "2028-01-01", {"all": {"9": self._rec(30, "NewTop")}})
+            self._write_daily(hist, "2028-01-02", {"all": {"9": self._rec(30, "NewTop")}})
+            now = dt.datetime(2028, 1, 2, 5, 0, tzinfo=dt.timezone.utc)
+            index, archives = collect.build_yearly_archives(hist, dt.date(2028, 1, 2), now)
+            # 최신 연도가 먼저 — 2028, 2027
+            self.assertEqual(index["years"], [2028, 2027])
+            self.assertEqual(index["meta"]["2027"], {"days": 2, "from": "2027-12-30", "to": "2027-12-31", "partial": False})
+            self.assertEqual(index["meta"]["2028"], {"days": 2, "from": "2028-01-01", "to": "2028-01-02", "partial": True})
+            self.assertEqual(index["updatedAtKst"], "2028-01-02 14:00")
+            # 2027 아카이브에는 2027 daily 만, 2028 아카이브에는 2028 daily 만 들어간다(해 넘어가도 섞이지 않음)
+            a27 = archives[2027]
+            a28 = archives[2028]
+            self.assertEqual(a27["year"], 2027)
+            self.assertEqual(a28["year"], 2028)
+            self.assertEqual(a27["days"], 2)
+            self.assertFalse(a27["partial"])
+            self.assertTrue(a28["partial"])
+            kr27 = a27["periods"]["year"]["KR"]["all"]
+            kr28 = a28["periods"]["year"]["KR"]["all"]
+            self.assertEqual([x["title"] for x in kr27], ["OldTop", "OldTwo"])
+            self.assertEqual([x["title"] for x in kr28], ["NewTop"])
+            self.assertEqual(a27["periodMeta"]["year"], {"days": 2, "samples": 2, "partial": False})
+            self.assertEqual(a28["periodMeta"]["year"], {"days": 2, "samples": 2, "partial": True})
+            # RankingParser(앱)가 읽는 메타도 함께 들어 있다
+            self.assertEqual(len(a27["countries"]), 10)
+            self.assertEqual(a27["platforms"][0]["id"], "all")
+            self.assertEqual(a27["genres"][0]["id"], "drm")
+
+    def test_write_yearly_archives_and_keep_old_year_when_daily_deleted(self):
+        with tempfile.TemporaryDirectory() as td:
+            hist = Path(td)
+            self._write_daily(hist, "2027-05-01", {"all": {"1": self._rec(30, "Keep")}})
+            now = dt.datetime(2027, 5, 1, 3, 0, tzinfo=dt.timezone.utc)
+            index, archives = collect.build_yearly_archives(hist, dt.date(2027, 5, 1), now)
+            idx_path = collect.write_yearly_archives(hist, index, archives)
+            self.assertTrue(idx_path.is_file())
+            self.assertTrue((hist / "yearly" / "index.json").is_file())
+            self.assertTrue((hist / "yearly" / "2027.json").is_file())
+            self.assertEqual(json.loads(idx_path.read_text(encoding="utf-8"))["years"], [2027])
+            # daily 가 지워진 뒤에도 기존 2027 아카이브 메타는 index 에 남는다
+            (hist / "daily" / "2027-05-01.json").unlink()
+            self._write_daily(hist, "2028-01-01", {"all": {"9": self._rec(30, "Next")}})
+            now2 = dt.datetime(2028, 1, 1, 3, 0, tzinfo=dt.timezone.utc)
+            index2, archives2 = collect.build_yearly_archives(hist, dt.date(2028, 1, 1), now2)
+            self.assertEqual(index2["years"], [2028, 2027])
+            self.assertEqual(index2["meta"]["2027"]["days"], 1)
+            self.assertIn(2028, archives2)
+            self.assertNotIn(2027, archives2)   # 다시 계산하지 않고 기존 파일을 그대로 둔다
+            json_data = json.loads((hist / "yearly" / "2027.json").read_text(encoding="utf-8"))
+            self.assertEqual(json_data["periods"]["year"]["KR"]["all"][0]["title"], "Keep")
+
+
 class EndToEndTest(unittest.TestCase):
     def test_main_runs_offline_with_mocked_network(self):
         def fake_fetch(country, sleep_s=0.0):
@@ -626,6 +728,26 @@ class EndToEndTest(unittest.TestCase):
             self.assertEqual(seed.read_text(encoding="utf-8"), (out_dir / "rankings.json").read_text(encoding="utf-8"))
             self.assertTrue((out_dir / "history" / "daily").is_dir())
             self.assertTrue((out_dir / "history" / "last_run.json").is_file())
+            # v1.0.7 — 연도별 아카이브 파일·index 와 rankings.json 의 archiveYears/archiveMeta
+            # (첫 실행은 --now 없이 지금 시각 기준 — 오늘 날짜(KST)의 연도에 기록된다)
+            today_kst = dt.datetime.now(dt.timezone.utc).astimezone(collect.KST).date()
+            yr = today_kst.year
+            yearly_dir = out_dir / "history" / "yearly"
+            self.assertTrue((yearly_dir / "index.json").is_file())
+            self.assertTrue((yearly_dir / f"{yr}.json").is_file())
+            yidx = json.loads((yearly_dir / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual(yidx["years"], [yr])
+            self.assertEqual(yidx["meta"][str(yr)]["days"], 1)
+            self.assertEqual(yidx["meta"][str(yr)]["from"], today_kst.isoformat())
+            self.assertTrue(yidx["meta"][str(yr)]["partial"])
+            y27 = json.loads((yearly_dir / f"{yr}.json").read_text(encoding="utf-8"))
+            self.assertEqual(y27["year"], yr)
+            kr_year = y27["periods"]["year"]["KR"]["all"]
+            self.assertEqual(kr_year[0]["title"], "KR Show One")
+            self.assertEqual(y27["periodMeta"]["year"], {"days": 1, "samples": 1, "partial": True})
+            self.assertEqual(data["archiveYears"], [yr])
+            self.assertEqual(data["archiveMeta"][str(yr)]["from"], today_kst.isoformat())
+            self.assertEqual(data["archiveMeta"][str(yr)]["days"], 1)
 
             # 두 번째 실행: 순위가 바뀌면 delta 가 계산된다
             def fake_fetch2(country, sleep_s=0.0):
@@ -653,6 +775,12 @@ class EndToEndTest(unittest.TestCase):
             self.assertIsNone(top[2]["delta"])
             self.assertTrue(top[2]["isNew"])
             self.assertEqual(data2["periodMeta"]["1d"]["samples"], 1)
+            # 두 번째 실행(2027-01-01 KST)은 2027 아카이브를 2일(01-01 · 01-02) 기록으로 다시 만든다
+            yidx2 = json.loads((yearly_dir / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual(yidx2["years"], [2027])
+            self.assertEqual(yidx2["meta"]["2027"]["days"], 2)
+            self.assertEqual(yidx2["meta"]["2027"]["from"], "2027-01-01")
+            self.assertEqual(yidx2["meta"]["2027"]["to"], "2027-01-02")
 
 
 if __name__ == "__main__":

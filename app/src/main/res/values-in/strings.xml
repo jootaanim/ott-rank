@@ -113,4 +113,15 @@
     <string name="developer_apps">Lihat aplikasi lain dari pengembang</string>
     <string name="toast_share_failed">Tidak ada aplikasi untuk dibagikan</string>
     <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
+    <string name="year_label">Tahun</string>
+    <string name="year_value">%1$d</string>
+    <string name="year_option_now">Sekarang (langsung · periode)</string>
+    <string name="year_days_recorded">%1$d hari tercatat</string>
+    <string name="archive_subtitle">Peringkat tahunan %1$s · %2$d hari tercatat</string>
+    <string name="archive_range">%1$s – %2$s</string>
+    <string name="archive_accumulating">Mengumpulkan</string>
+    <string name="archive_loading">Memuat peringkat %1$s…</string>
+    <string name="archive_load_failed">Gagal memuat peringkat %1$s</string>
+    <string name="archive_load_failed_body">Periksa koneksi internet lalu coba lagi.</string>
+    <string name="btn_retry">Coba lagi</string>
 </resources>

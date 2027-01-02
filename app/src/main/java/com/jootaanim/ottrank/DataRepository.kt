@@ -38,6 +38,18 @@ object DataRepository {
 
     /** 원격 rankings.json 내려받기(성공 시 캐시 파일에 저장). 실패하면 null. */
     fun fetchRemote(context: Context, url: String, timeoutMs: Int = 10000): RankingData? {
+        val body = httpGet(url, timeoutMs) ?: return null
+        val parsed = runCatching { RankingParser.parse(body) }.getOrNull() ?: return null
+        if (parsed.current.isEmpty()) return null
+        runCatching {
+            val tmp = File(context.filesDir, "$CACHE_FILE.tmp")
+            tmp.writeText(body, Charsets.UTF_8)
+            tmp.renameTo(File(context.filesDir, CACHE_FILE))
+        }
+        return parsed
+    }
+
+    private fun httpGet(url: String, timeoutMs: Int): String? {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -48,20 +60,50 @@ object DataRepository {
                 setRequestProperty("User-Agent", "SimpleOttRank/1.0")
             }
             if (conn.responseCode != 200) return null
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val parsed = RankingParser.parse(body)
-            if (parsed.current.isEmpty()) return null
-            runCatching {
-                val tmp = File(context.filesDir, "$CACHE_FILE.tmp")
-                tmp.writeText(body, Charsets.UTF_8)
-                tmp.renameTo(File(context.filesDir, CACHE_FILE))
-            }
-            parsed
+            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } catch (_: Throwable) {
             null
         } finally {
             runCatching { conn?.disconnect() }
         }
+    }
+
+    // ───────────────────────── 연도별 아카이브 (v1.0.7) ─────────────────────────
+
+    private const val YEARLY_CACHE_PREFIX = "yearly_"
+
+    private fun yearlyCacheFile(context: Context, year: Int): File =
+        File(context.filesDir, "$YEARLY_CACHE_PREFIX$year.json")
+
+    /** rankings.json 주소에서 연도별 아카이브 주소(history/yearly/{YYYY}.json)를 만든다. */
+    fun yearlyUrl(dataUrl: String, year: Int): String =
+        dataUrl.substringBeforeLast('/') + "/history/yearly/$year.json"
+
+    /** 내려받아 둔 연도 아카이브 캐시. 없거나 망가졌으면 null. */
+    fun loadYearlyCache(context: Context, year: Int): RankingData? {
+        return try {
+            val f = yearlyCacheFile(context, year)
+            if (!f.isFile || f.length() < 1000) return null
+            val parsed = runCatching { RankingParser.parse(f.readText(Charsets.UTF_8)) }.getOrNull() ?: return null
+            if (!RankEngine.hasArchive(parsed)) return null
+            parsed
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** 원격 history/yearly/{YYYY}.json 내려받기(성공 시 연도별 캐시 파일에 저장). 실패하면 null. */
+    fun fetchYearlyRemote(context: Context, url: String, year: Int, timeoutMs: Int = 15000): RankingData? {
+        val body = httpGet(url, timeoutMs) ?: return null
+        val parsed = runCatching { RankingParser.parse(body) }.getOrNull() ?: return null
+        if (!RankEngine.hasArchive(parsed)) return null
+        runCatching {
+            val target = yearlyCacheFile(context, year)
+            val tmp = File(context.filesDir, "$YEARLY_CACHE_PREFIX$year.json.tmp")
+            tmp.writeText(body, Charsets.UTF_8)
+            tmp.renameTo(target)
+        }
+        return parsed
     }
 }
 

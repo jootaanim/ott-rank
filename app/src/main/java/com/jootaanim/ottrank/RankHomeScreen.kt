@@ -79,12 +79,14 @@ internal fun MainActivity.buildRankScreen(): View {
     // ── 프로그램명 검색창 (v1.0.2) ──
     addBlock(col, searchBar(), bottomDp = 10f)
 
-    // ── 기간 칩 · 필터 바 (검색 중에는 접어 검색 결과가 키보드 위에서도 넓게 보이게 한다) ──
+    // ── 기간 칩 + 연도 드롭다운(한 줄) · 필터 바 (검색 중에는 접어 검색 결과가 키보드 위에서도 넓게 보이게 한다) ──
     val controls = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         tag = "browse_controls"
     }
-    addBlock(controls, periodChips(), bottomDp = 10f)
+    // v1.0.7 — 기간 칩 줄 오른쪽 끝에 작은 '연도 ▾' 드롭다운 버튼을 같은 줄에 둔다(추가 행 없음).
+    addBlock(controls, periodAndYearRow(), bottomDp = if (yearMenuOpen) 6f else 10f)
+    if (yearMenuOpen) addBlock(controls, yearDropdownPanel(), bottomDp = 10f)
     addBlock(controls, filterRow(showPlatform = true, showGenre = true), bottomDp = 12f)
     browseControlsView = controls
     addBlock(col, controls)
@@ -183,6 +185,13 @@ internal fun MainActivity.buildRankBody(host: LinearLayout) {
         return
     }
 
+    // v1.0.7 — 연도를 고르면 그 해의 연간 누적 순위(과거 순위 아카이브)를 보여 준다.
+    val archiveYearSel = archiveYear
+    if (archiveYearSel != null) {
+        buildArchiveBody(host, archiveYearSel)
+        return
+    }
+
     // ── 기존 순위 목록 ──
     val result = RankEngine.listFor(data, country, platform, genre, period)
 
@@ -201,6 +210,12 @@ internal fun MainActivity.buildRankBody(host: LinearLayout) {
         )
     }
 
+    appendRankList(host, result, "$country|$platform|$genre|$period")
+}
+
+/** 순위 목록 머리(TOP N · 출처) · 카드 목록 · '더 보기' · 기준 안내 — 실시간·연도 아카이브 공용. */
+internal fun MainActivity.appendRankList(host: LinearLayout, result: RankResult, listKey: String) {
+    val p = palette()
     // 목록 머리: TOP N · 출처
     val listHead = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -237,7 +252,6 @@ internal fun MainActivity.buildRankBody(host: LinearLayout) {
         addBlock(host, empty, bottomDp = 8f)
     } else {
         // v1.0.3 — TOP 100 수집에 맞춰 처음 30개를 보여 주고, '더 보기'로 30개씩 펼쳐 100개까지 본다.
-        val listKey = "$country|$platform|$genre|$period"
         if (listKey != rankListKey) {
             rankListKey = listKey
             rankVisibleCount = RANK_PAGE_SIZE
@@ -284,12 +298,21 @@ internal fun MainActivity.buildRankBody(host: LinearLayout) {
 /** 검색 결과 — 필터(기간/OTT/장르)와 무관하게 선택 국가 전체(JustWatch 현재·누적 + Netflix 공식 Top 10)에서 찾는다. */
 private fun MainActivity.buildSearchBody(host: LinearLayout, query: String) {
     val p = palette()
-    val results = RankEngine.searchTitles(data, country, query)
+    // 연도 아카이브를 보는 중이면 그 해의 연간 목록 안에서 찾는다.
+    val archive = selectedArchive()
+    val src = archive ?: data
+    val results = RankEngine.searchTitles(src, country, query)
+    val yearSel = archiveYear
 
-    // 결과 건수 — 작게 표시
+    // 결과 건수 — 작게 표시 (연도 아카이브 검색이면 연도도 함께)
+    val countText = if (archive != null && yearSel != null) {
+        getString(R.string.search_results_count, results.size) + " · " + getString(R.string.year_value, yearSel)
+    } else {
+        getString(R.string.search_results_count, results.size)
+    }
     addBlock(
         host,
-        styledText(getString(R.string.search_results_count, results.size), 12f, p.textMuted, bold = true)
+        styledText(countText, 12f, p.textMuted, bold = true)
             .apply {
                 setPadding(dp(2f), 0, dp(2f), dp(8f))
                 tag = "search_results_count"

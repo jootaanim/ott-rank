@@ -113,4 +113,15 @@
     <string name="developer_apps">Ver outros apps do desenvolvedor</string>
     <string name="toast_share_failed">Nenhum app disponível para compartilhar</string>
     <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
+    <string name="year_label">Ano</string>
+    <string name="year_value">%1$d</string>
+    <string name="year_option_now">Agora (ao vivo · período)</string>
+    <string name="year_days_recorded">%1$d dias registrados</string>
+    <string name="archive_subtitle">Ranking anual %1$s · %2$d dias registrados</string>
+    <string name="archive_range">%1$s – %2$s</string>
+    <string name="archive_accumulating">Acumulando</string>
+    <string name="archive_loading">Carregando ranking de %1$s…</string>
+    <string name="archive_load_failed">Não foi possível carregar o ranking de %1$s</string>
+    <string name="archive_load_failed_body">Verifique sua conexão com a internet e tente novamente.</string>
+    <string name="btn_retry">Tentar novamente</string>
 </resources>

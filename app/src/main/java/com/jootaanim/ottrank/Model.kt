@@ -56,6 +56,9 @@ data class TitleItem(
 
 data class PeriodMeta(val days: Int, val samples: Int, val partial: Boolean)
 
+/** 연도별 아카이브 메타(v1.0.7) — 그 해에 기록된 daily 스냅샷 수와 첫·마지막 날짜. */
+data class ArchiveMeta(val days: Int, val from: String, val to: String, val partial: Boolean)
+
 data class NetflixData(
     val latestWeek: String,
     /** country -> "week"|"month"|"year" -> 목록 */
@@ -87,6 +90,16 @@ data class RankingData(
      * 현재는 KR 전체(OTT="all")의 1일·1주·1달·1년만 채워진다. 없으면 기존 기간 목록을 장르로 걸러 보여 준다.
      */
     val periodByGenre: Map<String, Map<String, Map<String, Map<String, List<TitleItem>>>>> = emptyMap(),
+    /**
+     * 연도별 과거 순위 아카이브(v1.0.7) — rankings.json 의 archiveYears(예: [2028, 2027], 내림차순)와
+     * archiveMeta(연도별 기록 일수·기간). 연도별 순위 본문은 history/yearly/{YYYY}.json 에 따로 있어
+     * 선택한 연도를 누를 때만 내려받아 RankingData(periods["year"]) 로 읽는다.
+     */
+    val archiveYears: List<Int> = emptyList(),
+    val archiveMeta: Map<String, ArchiveMeta> = emptyMap(),
+    /** 연도 아카이브 파일의 기록 시작·종료 날짜(일반 rankings.json 에서는 빈 문자열). */
+    val archiveFrom: String = "",
+    val archiveTo: String = "",
 ) {
     val countryCodes: List<String> get() = countries.map { it.code }
 }
@@ -251,6 +264,27 @@ object RankingParser {
             }
             netflix = NetflixData(latestWeek = week, countries = byCountry)
         }
+        val archiveYears = ArrayList<Int>()
+        root.optJSONArray("archiveYears")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val y = arr.optInt(i, 0)
+                if (y >= 2000) archiveYears.add(y)
+            }
+        }
+        val archiveMeta = LinkedHashMap<String, ArchiveMeta>()
+        root.optJSONObject("archiveMeta")?.let { o ->
+            val keys = o.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val m = o.optJSONObject(k) ?: continue
+                archiveMeta[k] = ArchiveMeta(
+                    days = m.optInt("days", 0),
+                    from = m.optString("from", ""),
+                    to = m.optString("to", ""),
+                    partial = m.optBoolean("partial", false),
+                )
+            }
+        }
         return RankingData(
             updatedAt = root.optString("updatedAt", ""),
             updatedAtKst = root.optString("updatedAtKst", ""),
@@ -265,6 +299,10 @@ object RankingParser {
             netflix = netflix,
             byGenre = byGenre,
             periodByGenre = periodByGenre,
+            archiveYears = archiveYears,
+            archiveMeta = archiveMeta,
+            archiveFrom = root.optString("from", ""),
+            archiveTo = root.optString("to", ""),
         )
     }
 
@@ -334,6 +372,8 @@ object RankEngine {
     const val P_7D = "7d"
     const val P_30D = "30d"
     const val P_365D = "365d"
+    /** 연도별 아카이브 파일(history/yearly/{YYYY}.json)의 periods 키(v1.0.7). */
+    const val ARCHIVE_PERIOD = "year"
     val PERIODS = listOf(P_NOW, P_1D, P_7D, P_30D, P_365D)
 
     const val GENRE_ALL = "all"
@@ -534,6 +574,30 @@ object RankEngine {
     }
 
     /**
+     * 연도별 아카이브(v1.0.7) — 선택한 연도의 연간 누적 목록을 읽는다.
+     * 아카이브 파일은 periods["year"] 에 국가×OTT×장르 목록을 담고 있어 listFor 를 그대로 쓴다.
+     */
+    fun archiveListFor(archive: RankingData, country: String, platform: String, genre: String): RankResult =
+        listFor(archive, country, platform, genre, ARCHIVE_PERIOD)
+
+    /** 연도 드롭다운에 보여 줄 연도 목록(내림차순) — rankings.json 의 archiveYears. */
+    fun archiveYearOptions(data: RankingData): List<Int> {
+        val years = LinkedHashSet<Int>()
+        for (y in data.archiveYears) if (y >= 2000) years.add(y)
+        if (years.isEmpty()) {
+            data.updatedAtKst.take(4).toIntOrNull()?.let { if (it >= 2000) years.add(it) }
+        }
+        return years.sortedDescending()
+    }
+
+    /** 그 해에 기록된 일수 — archiveMeta[YYYY].days, 없으면 null. */
+    fun archiveDays(data: RankingData, year: Int): Int? = data.archiveMeta[year.toString()]?.days
+
+    /** 선택한 연도의 연간 누적 목록이 실제로 들어 있는지. */
+    fun hasArchive(archive: RankingData?): Boolean =
+        archive != null && !archive.periods[ARCHIVE_PERIOD].isNullOrEmpty()
+
+    /**
      * 기간별 국가 목록 맵 — 현재(now)는 data.current[country], 1일·1주·1달·1년은 data.periods[period][country].
      * OTT 비교 탭(v1.0.6)이 두 섹션 모두 이 맵에서 읽어 선택한 기간 기준으로 보여 준다.
      */
@@ -603,6 +667,11 @@ object RankEngine {
         for (p in PERIODS) {
             if (p == P_NOW) continue
             data.periods[p]?.get(country)?.values?.forEach { addAll(it) }
+        }
+        // 연도별 아카이브(v1.0.7) — periods["year"] (연도 아카이브만 따로 읽었을 때도 그 해 안에서 검색)
+        data.periods[ARCHIVE_PERIOD]?.get(country)?.values?.forEach { addAll(it) }
+        data.periodByGenre[ARCHIVE_PERIOD]?.get(country)?.values?.forEach { gmap ->
+            gmap.values.forEach { addAll(it) }
         }
         // Netflix 공식 Top 10 (주간·4주·52주)
         data.netflix?.countries?.get(country)?.let { byKey ->

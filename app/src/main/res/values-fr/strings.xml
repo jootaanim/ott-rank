@@ -113,4 +113,15 @@
     <string name="developer_apps">Voir les autres applis du développeur</string>
     <string name="toast_share_failed">Aucune appli à partager trouvée</string>
     <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
+    <string name="year_label">Année</string>
+    <string name="year_value">%1$d</string>
+    <string name="year_option_now">Maintenant (direct · période)</string>
+    <string name="year_days_recorded">%1$d jours enregistrés</string>
+    <string name="archive_subtitle">Classement annuel %1$s · %2$d jours enregistrés</string>
+    <string name="archive_range">%1$s – %2$s</string>
+    <string name="archive_accumulating">En cours</string>
+    <string name="archive_loading">Chargement du classement %1$s…</string>
+    <string name="archive_load_failed">Impossible de charger le classement %1$s</string>
+    <string name="archive_load_failed_body">Vérifiez votre connexion Internet et réessayez.</string>
+    <string name="btn_retry">Réessayer</string>
 </resources>

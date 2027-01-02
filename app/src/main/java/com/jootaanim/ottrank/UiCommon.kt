@@ -62,9 +62,10 @@ internal fun MainActivity.sectionHeader(title: String, sub: String? = null, subT
     return col
 }
 
-/** 기간 칩 한 줄: 현재 | 1일 | 1주 | 1달 | 1년 */
+/** 기간 칩 한 줄: 현재 | 1일 | 1주 | 1달 | 1년 (v1.0.7 — 연도 아카이브를 보는 중에는 흐리게 표시, 누르면 그 기간의 실시간 순위로 복귀) */
 internal fun MainActivity.periodChips(): View {
     val p = palette()
+    val archiveMode = archiveYear != null
     val scroll = HorizontalScrollView(this).apply {
         isHorizontalScrollBarEnabled = false
         overScrollMode = View.OVER_SCROLL_NEVER
@@ -75,7 +76,7 @@ internal fun MainActivity.periodChips(): View {
         gravity = Gravity.CENTER_VERTICAL
     }
     for (pid in RankEngine.PERIODS) {
-        val selected = pid == period
+        val selected = !archiveMode && pid == period
         val tv = TextView(this).apply {
             text = getString(RankEngine.periodLabelRes(pid))
             gravity = Gravity.CENTER
@@ -84,15 +85,19 @@ internal fun MainActivity.periodChips(): View {
             typeface = if (selected) boldTypeface() else mediumTypeface()
             setTextColor(if (selected) p.onAccent else p.textSecondary)
             background = if (selected) rounded(p.accent, 18f) else rounded(p.chipBg, 18f)
+            // 연도 아카이브를 보는 중에는 기간 칩은 적용되지 않는다 — 흐리게 보이고 누르면 실시간으로 돌아온다.
+            alpha = if (archiveMode) 0.45f else 1f
             isClickable = true
             isFocusable = true
             minimumHeight = dp(40f)
-            minimumWidth = dp(48f)
-            setPadding(dp(10f), 0, dp(10f), 0)
+            minimumWidth = dp(42f)
+            setPadding(dp(8f), 0, dp(8f), 0)
             tag = "period_$pid"
-            setOnClickListener { selectPeriod(pid) }
+            setOnClickListener {
+                if (archiveMode) selectPeriodFromArchive(pid) else selectPeriod(pid)
+            }
         }
-        row.addView(tv, LinearLayout.LayoutParams(WRAP, dp(40f)).apply { rightMargin = dp(6f) })
+        row.addView(tv, LinearLayout.LayoutParams(WRAP, dp(40f)).apply { rightMargin = dp(4f) })
     }
     scroll.addView(row, FrameLayout.LayoutParams(WRAP, WRAP))
     return scroll

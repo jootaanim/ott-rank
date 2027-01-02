@@ -113,4 +113,15 @@
     <string name="developer_apps">Xem các ứng dụng khác của nhà phát triển</string>
     <string name="toast_share_failed">Không tìm thấy ứng dụng nào để chia sẻ</string>
     <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
+    <string name="year_label">Năm</string>
+    <string name="year_value">%1$d</string>
+    <string name="year_option_now">Hiện tại (trực tiếp · kỳ)</string>
+    <string name="year_days_recorded">%1$d ngày ghi nhận</string>
+    <string name="archive_subtitle">Bảng xếp hạng năm %1$s · %2$d ngày ghi nhận</string>
+    <string name="archive_range">%1$s – %2$s</string>
+    <string name="archive_accumulating">Đang tích lũy</string>
+    <string name="archive_loading">Đang tải xếp hạng %1$s…</string>
+    <string name="archive_load_failed">Không thể tải xếp hạng %1$s</string>
+    <string name="archive_load_failed_body">Kiểm tra kết nối internet và thử lại.</string>
+    <string name="btn_retry">Thử lại</string>
 </resources>

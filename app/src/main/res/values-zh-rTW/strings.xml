@@ -113,4 +113,15 @@
     <string name="developer_apps">查看開發者的其他應用程式</string>
     <string name="toast_share_failed">找不到可以分享的應用程式</string>
     <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
+    <string name="year_label">年份</string>
+    <string name="year_value">%1$d年</string>
+    <string name="year_option_now">現在（即時・期間）</string>
+    <string name="year_days_recorded">%1$d 天記錄</string>
+    <string name="archive_subtitle">%1$s 年度排行 · %2$d 天記錄</string>
+    <string name="archive_range">%1$s ~ %2$s</string>
+    <string name="archive_accumulating">累計中</string>
+    <string name="archive_loading">正在載入 %1$s 排行…</string>
+    <string name="archive_load_failed">無法載入 %1$s 排行</string>
+    <string name="archive_load_failed_body">請檢查網路連線後再試一次。</string>
+    <string name="btn_retry">重試</string>
 </resources>

@@ -5,7 +5,7 @@
     <string name="contact_page_url" translatable="false">https://jootaanim.github.io/ott-rank/contact.html</string>
     <string name="data_url" translatable="false">https://jootaanim.github.io/ott-rank/data/rankings.json</string>
     <string name="admob_banner_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
-    <string name="app_version_label" translatable="false">v1.0.6</string>
+    <string name="app_version_label" translatable="false">v1.0.7</string>
     <string name="play_store_url" translatable="false">https://play.google.com/store/apps/details?id=com.jootaanim.ottrank</string>
     <string name="developer_apps_url" translatable="false">https://jootaanim.github.io/</string>
     <string name="operator_name" translatable="false">psdus</string>
@@ -123,4 +123,15 @@
     <string name="developer_apps">See more apps by the developer</string>
     <string name="toast_share_failed">No app available to share this time</string>
     <string name="share_app_message">%1$s\n%2$s\n%3$s</string>
+    <string name="year_label">Year</string>
+    <string name="year_value">%1$d</string>
+    <string name="year_option_now">Now (live · period)</string>
+    <string name="year_days_recorded">%1$d days recorded</string>
+    <string name="archive_subtitle">%1$s annual ranking · %2$d days recorded</string>
+    <string name="archive_range">%1$s ~ %2$s</string>
+    <string name="archive_accumulating">Accumulating</string>
+    <string name="archive_loading">Loading %1$s rankings…</string>
+    <string name="archive_load_failed">Couldn’t load the %1$s ranking</string>
+    <string name="archive_load_failed_body">Check your internet connection and try again.</string>
+    <string name="btn_retry">Try again</string>
 </resources>

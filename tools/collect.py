@@ -17,6 +17,8 @@
 출력:
   docs/data/rankings.json                 앱이 내려받는 최신 데이터
   docs/data/history/daily/YYYY-MM-DD.json 하루 단위 누적 스냅샷(주기 실행마다 갱신)
+  docs/data/history/yearly/{YYYY}.json    연도별 연간 누적 순위 아카이브(v1.0.7 — 과거 순위 조회용)
+  docs/data/history/yearly/index.json     아카이브가 있는 연도 목록 · 연도별 기록 일수
   docs/data/history/last_run.json         직전 실행 순위(순위 변동 ▲/▼/NEW 계산용)
   app/src/main/assets/seed_rankings.json  오프라인 초기 데이터(최신 rankings.json 사본)
 
@@ -759,28 +761,28 @@ def _load_daily_files(hist_dir: Path, today: dt.date, window_days: int) -> list:
     return files
 
 
-def aggregate_period(daily_files: list, code: str, key: str, top: int = PERIOD_TOP) -> list:
-    """일별 스냅샷들을 합쳐 (평균 점수 → 0..100 지수) 상위 목록을 만든다."""
-    totals: dict[str, dict] = {}
-    for d in daily_files:
-        cd = ((d.get("countries") or {}).get(code) or {}).get(key) or {}
-        for tid, rec in cd.items():
-            agg = totals.get(tid)
-            if agg is None:
-                agg = {
-                    "id": tid, "title": rec.get("t", ""), "year": rec.get("y", 0), "type": rec.get("ty", "S"),
-                    "genres": rec.get("g", []), "poster": rec.get("p", ""), "platforms": rec.get("pl", []),
-                    "pts": 0.0, "n": 0, "best": 99,
-                }
-                totals[tid] = agg
-            agg["pts"] += float(rec.get("pts", 0))
-            agg["n"] += int(rec.get("n", 0))
-            if rec.get("best") is not None:
-                agg["best"] = min(agg["best"], int(rec.get("best", 99)))
-            if rec.get("p"):
-                agg["poster"] = rec["p"]
-            if rec.get("pl"):
-                agg["platforms"] = rec["pl"]
+def _merge_daily_record(totals: dict, tid: str, rec: dict) -> None:
+    """daily 레코드 하나(작품 id · 누적 점수 · 표본 수 · 최고 순위)를 totals 에 합산한다."""
+    agg = totals.get(tid)
+    if agg is None:
+        agg = {
+            "id": tid, "title": rec.get("t", ""), "year": rec.get("y", 0), "type": rec.get("ty", "S"),
+            "genres": rec.get("g", []), "poster": rec.get("p", ""), "platforms": rec.get("pl", []),
+            "pts": 0.0, "n": 0, "best": 99,
+        }
+        totals[tid] = agg
+    agg["pts"] += float(rec.get("pts", 0))
+    agg["n"] += int(rec.get("n", 0))
+    if rec.get("best") is not None:
+        agg["best"] = min(agg["best"], int(rec.get("best", 99)))
+    if rec.get("p"):
+        agg["poster"] = rec["p"]
+    if rec.get("pl"):
+        agg["platforms"] = rec["pl"]
+
+
+def rank_totals(totals: dict, top: int = PERIOD_TOP) -> list:
+    """작품별 누적 점수 totals → (평균 점수 → 0..100 지수) 상위 목록."""
     ranked = []
     for agg in totals.values():
         if agg["n"] <= 0:
@@ -799,6 +801,179 @@ def aggregate_period(daily_files: list, code: str, key: str, top: int = PERIOD_T
             "delta": 0, "isNew": False,
         })
     return out
+
+
+def aggregate_period(daily_files: list, code: str, key: str, top: int = PERIOD_TOP) -> list:
+    """일별 스냅샷들을 합쳐 (평균 점수 → 0..100 지수) 상위 목록을 만든다."""
+    totals: dict[str, dict] = {}
+    for d in daily_files:
+        cd = ((d.get("countries") or {}).get(code) or {}).get(key) or {}
+        for tid, rec in cd.items():
+            _merge_daily_record(totals, tid, rec)
+    return rank_totals(totals, top)
+
+
+# ───────────────────────────── 연도별 아카이브(v1.0.7) ─────────────────────────────
+#
+# 해가 바뀐 뒤에도 "2027년"·"2028년" 연간 순위를 다시 볼 수 있게, daily 스냅샷을 연도별로 합산해
+#   docs/data/history/yearly/{YYYY}.json  연도별 연간 누적 순위(국가×OTT×장르, 최대 100)
+#   docs/data/history/yearly/index.json   아카이브가 있는 연도 목록 + 연도별 기록 일수
+# 로 따로 저장한다. rankings.json 에는 목록(archiveYears)·일수(archiveMeta)만 작게 넣어 본문(rankings.json)을
+# 불리지 않는다. 연도 파일은 daily 스냅샷이 있는 해만 다시 만들고, daily 가 지워진 지난해는 기존 파일을 그대로 둔다.
+
+YEARLY_DIR = "yearly"
+YEARLY_PERIOD_ID = "year"
+
+
+def scan_daily_years(hist_dir: Path) -> dict[int, list[Path]]:
+    """daily/YYYY-MM-DD.json 파일을 연도별로 묶는다(날짜 오름차순)."""
+    out: dict[int, list[Path]] = {}
+    daily_dir = hist_dir / "daily"
+    if not daily_dir.is_dir():
+        return out
+    for f in sorted(daily_dir.glob("*.json")):
+        name = f.stem
+        if len(name) >= 4 and name[:4].isdigit():
+            out.setdefault(int(name[:4]), []).append(f)
+    return out
+
+
+def aggregate_year(daily_paths: list[Path], country_codes: list[str], top: int = PERIOD_TOP) -> dict:
+    """한 해의 daily 파일들을 하나씩 읽어(메모리 절약) 국가 × 목록의 연간 누적 순위를 만든다.
+
+    반환: {country: {listKey: [items], "byGenre": {platformKey: {genreId: [items]}}}} — periods[pid] 와 같은 모양.
+    """
+    allowed = set(country_codes)
+    totals: dict[str, dict[str, dict[str, dict]]] = {}
+    for path in daily_paths:
+        try:
+            d = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        for code, cd in (d.get("countries") or {}).items():
+            if code not in allowed or not isinstance(cd, dict):
+                continue
+            for key, kd in cd.items():
+                if not isinstance(kd, dict):
+                    continue
+                bucket = totals.setdefault(code, {}).setdefault(key, {})
+                for tid, rec in kd.items():
+                    if isinstance(rec, dict):
+                        _merge_daily_record(bucket, tid, rec)
+    countries: dict[str, dict] = {}
+    for code in country_codes:
+        keys = totals.get(code) or {}
+        entry: dict = {}
+        by_genre: dict = {}
+        for key, bucket in keys.items():
+            lst = rank_totals(bucket, top)
+            if not lst:
+                continue
+            if key.startswith(BG_PREFIX):
+                rest = key[len(BG_PREFIX):]
+                if ":" in rest:
+                    pkey, gid = rest.split(":", 1)
+                else:
+                    pkey, gid = BG_ALL, rest
+                by_genre.setdefault(pkey, {})[gid] = lst
+            else:
+                entry[key] = lst
+        if by_genre:
+            # 장르 순서는 GENRES 순서로 정리한다.
+            order = {g["id"]: i for i, g in enumerate(GENRES)}
+            entry["byGenre"] = {
+                pkey: dict(sorted(gmap.items(), key=lambda kv: order.get(kv[0], 99)))
+                for pkey, gmap in by_genre.items()
+            }
+        countries[code] = entry
+    return countries
+
+
+def build_yearly_archives(hist_dir: Path, today: dt.date, now: dt.datetime) -> tuple[dict, dict[int, dict]]:
+    """daily 스냅샷을 연도별로 합산해 yearly/{YYYY}.json 아카이브 데이터와 index 를 만든다.
+
+    반환: (index, {year: archive}) — archive 는 RankingParser 가 그대로 읽는 periods[YEARLY_PERIOD_ID] 모양.
+    daily 가 이미 삭제된 해는 yearly/{YYYY}.json 의 기존 메타만 index 에 남긴다.
+    """
+    yearly_dir = hist_dir / YEARLY_DIR
+    yearly_dir.mkdir(parents=True, exist_ok=True)
+    year_files = scan_daily_years(hist_dir)
+    codes = [c["code"] for c in COUNTRIES]
+    meta: dict[str, dict] = {}
+    archives: dict[int, dict] = {}
+
+    # 기존 아카이브(지난해 daily 가 지워진 해) — 메타만 유지
+    existing: dict[int, dict] = {}
+    for f in sorted(yearly_dir.glob("[0-9][0-9][0-9][0-9].json")):
+        if not f.stem.isdigit():
+            continue
+        y = int(f.stem)
+        try:
+            old = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        existing[y] = {
+            "days": int(old.get("days", 0)), "from": old.get("from", ""),
+            "to": old.get("to", ""), "partial": bool(old.get("partial", False)),
+        }
+
+    updated_utc = now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    updated_kst = now.astimezone(KST).strftime("%Y-%m-%d %H:%M")
+
+    for year in sorted(year_files):
+        paths = year_files[year]
+        countries = aggregate_year(paths, codes)
+        days = len(paths)
+        date_from = paths[0].stem
+        date_to = paths[-1].stem
+        partial = year == today.year
+        archives[year] = {
+            "schema": 1,
+            "kind": "yearly_archive",
+            "year": year,
+            "updatedAt": updated_utc,
+            "updatedAtKst": updated_kst,
+            "days": days,
+            "from": date_from,
+            "to": date_to,
+            "partial": partial,
+            "countries": [{"code": c["code"], "nameEn": c["nameEn"], "nameKo": c["nameKo"]} for c in COUNTRIES],
+            "platforms": [{"id": "all", "name": "ALL", "color": "#1F6FEB"}] + [
+                {"id": p["id"], "name": p["name"], "color": p["color"]} for p in PLATFORMS
+            ],
+            "genres": [{"id": g["id"], "nameEn": g["nameEn"], "nameKo": g["nameKo"]} for g in GENRES],
+            "periodMeta": {YEARLY_PERIOD_ID: {"days": days, "samples": days, "partial": partial}},
+            "periods": {YEARLY_PERIOD_ID: countries},
+        }
+        meta[str(year)] = {"days": days, "from": date_from, "to": date_to, "partial": partial}
+
+    for y, m in existing.items():
+        if str(y) not in meta:
+            meta[str(y)] = m
+
+    years_desc = sorted((int(k) for k in meta.keys()), reverse=True)
+    index = {
+        "schema": 1,
+        "kind": "yearly_archive_index",
+        "updatedAt": updated_utc,
+        "updatedAtKst": updated_kst,
+        "years": years_desc,
+        "meta": {str(y): meta[str(y)] for y in years_desc},
+    }
+    return index, archives
+
+
+def write_yearly_archives(hist_dir: Path, index: dict, archives: dict[int, dict]) -> Path:
+    """yearly/{YYYY}.json 과 yearly/index.json 을 저장한다."""
+    yearly_dir = hist_dir / YEARLY_DIR
+    yearly_dir.mkdir(parents=True, exist_ok=True)
+    for year, archive in archives.items():
+        (yearly_dir / f"{year}.json").write_text(
+            json.dumps(archive, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+        )
+    idx_path = yearly_dir / "index.json"
+    idx_path.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return idx_path
 
 
 def build_periods(hist_dir: Path, today: dt.date, current: dict) -> tuple[dict, dict]:
@@ -959,11 +1134,12 @@ def build_netflix_official(global_tsv: str, countries_tsv: str, focus_codes: lis
 # ───────────────────────────── 메인 ─────────────────────────────
 
 def build_rankings(current: dict, periods: dict, period_meta: dict, netflix: dict | None,
-                   collect_day: int, updated_at: dt.datetime) -> dict:
+                   collect_day: int, updated_at: dt.datetime,
+                   archive_years: list | None = None, archive_meta: dict | None = None) -> dict:
     updated_kst = updated_at.astimezone(KST)
     data = {
         "schema": 1,
-        "appVersion": "1.0.4",
+        "appVersion": "1.0.7",
         "updatedAt": updated_at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "updatedAtKst": updated_kst.strftime("%Y-%m-%d %H:%M"),
         "intervalMinutes": 30,
@@ -980,6 +1156,9 @@ def build_rankings(current: dict, periods: dict, period_meta: dict, netflix: dic
         ],
         "genres": [{"id": g["id"], "nameEn": g["nameEn"], "nameKo": g["nameKo"]} for g in GENRES],
         "periodMeta": period_meta,
+        # v1.0.7 — 연도별 과거 순위 아카이브 목록(작게). 본문 목록은 history/yearly/{YYYY}.json 에 따로 있다.
+        "archiveYears": list(archive_years or []),
+        "archiveMeta": dict(archive_meta or {}),
         "current": current,
         "periods": periods,
         "netflix": netflix or {"latestWeek": "", "countries": {}, "globalWeekly": []},
@@ -1054,6 +1233,11 @@ def main(argv=None) -> int:
     collect_day = len(list((hist_dir / "daily").glob("*.json")))
 
     periods, period_meta = build_periods(hist_dir, today, current)
+
+    # 연도별 아카이브(v1.0.7) — daily 스냅샷을 연도별로 합산해 history/yearly/{YYYY}.json · index.json 으로 저장
+    yearly_index, yearly_archives = build_yearly_archives(hist_dir, today, now)
+    write_yearly_archives(hist_dir, yearly_index, yearly_archives)
+    print(f"[collect] yearly archives: years={yearly_index['years']} meta={yearly_index['meta']}")
 
     # Netflix 공식 Top 10 — 하루 1회 갱신(캐시), --force-netflix 로 강제
     netflix = None
@@ -1135,7 +1319,10 @@ def main(argv=None) -> int:
         except Exception as exc:  # noqa: BLE001
             print(f"  ! 포스터 캐시 저장 실패: {exc}", file=sys.stderr)
 
-    rankings = build_rankings(current, periods, period_meta, netflix, collect_day, now)
+    rankings = build_rankings(
+        current, periods, period_meta, netflix, collect_day, now,
+        archive_years=yearly_index["years"], archive_meta=yearly_index["meta"],
+    )
     out_dir.mkdir(parents=True, exist_ok=True)
     out_json = json.dumps(rankings, ensure_ascii=False, separators=(",", ":"))
     (out_dir / "rankings.json").write_text(out_json, encoding="utf-8")

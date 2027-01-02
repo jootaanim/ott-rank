@@ -54,6 +54,17 @@ class MainActivity : AppCompatActivity() {
     /** 현재 순위 목록의 국가·OTT·장르·기간 키 — 바뀌면 보이는 개수를 30개로 되돌린다. */
     internal var rankListKey: String = ""
 
+    // 연도별 과거 순위(v1.0.7) — null 이면 실시간·기간 순위, 값이 있으면 그 해의 연간 누적 아카이브
+    internal var archiveYear: Int? = null
+    internal var archiveLoading: Boolean = false
+    internal var archiveError: Boolean = false
+    /** 연도 드롭다운이 아래로 펼쳐진 상태. */
+    internal var yearMenuOpen: Boolean = false
+    /** 이번 실행에서 내려받아 둔 연도별 아카이브(연도 → 데이터). */
+    internal val archiveCache = HashMap<Int, RankingData>()
+    /** 테스트에서 연도 아카이브 내려받기를 흉내 낼 때 쓴다(연도 → 데이터, null 이면 실패). */
+    internal var yearlyFetcher: ((Int) -> RankingData?)? = null
+
     // 오버레이(작품 상세 · 필터 선택) 상태
     internal var sheetKind: String? = null
     internal var sheetItem: TitleItem? = null
@@ -99,8 +110,11 @@ class MainActivity : AppCompatActivity() {
             platform = st.getString("platform", platform) ?: platform
             genre = st.getString("genre", genre) ?: genre
             searchQuery = st.getString("searchQuery", searchQuery) ?: searchQuery
+            archiveYear = st.getInt("archiveYear", 0).takeIf { it >= 2000 }
         }
         normalizeSelection()
+        // 화면 재생성(회전 등)으로 연도 아카이브가 복원되었으면 그 해의 연간 순위를 다시 읽는다.
+        archiveYear?.let { y -> if (archiveCache[y] == null) assembleArchive(y) }
         setContentView(buildRoot())
         // 규칙 #12 — 상단: statusBars ∪ displayCutout, 하단: navigationBars ∪ ime.
         // 키보드가 올라오면 하단 패딩이 키보드 높이만큼 커져 검색창이 있는 본문이 키보드에 가리지 않는다.
@@ -137,6 +151,7 @@ class MainActivity : AppCompatActivity() {
         outState.putString("platform", platform)
         outState.putString("genre", genre)
         outState.putString("searchQuery", searchQuery)
+        outState.putInt("archiveYear", archiveYear ?: 0)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -211,6 +226,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         searchQuery = next
+        if (next.trim().isNotEmpty() && yearMenuOpen) yearMenuOpen = false
         updateSearchClearVisibility()
         updateSearchChrome()
         renderRankBody()
@@ -250,6 +266,177 @@ class MainActivity : AppCompatActivity() {
         if (!RankEngine.PERIODS.contains(next) || next == period) return
         period = next
         sheetKind = null
+        render()
+    }
+
+    // ───────────────────────── 연도별 과거 순위 아카이브 (v1.0.7) ─────────────────────────
+
+    /** 연도별 아카이브 주소 — data_url(…/data/rankings.json) 기준 …/data/history/yearly/{YYYY}.json. */
+    internal fun yearlyArchiveUrl(year: Int): String =
+        DataRepository.yearlyUrl(getString(R.string.data_url), year)
+
+    /** 연도 드롭다운에 보여 줄 연도 목록(내림차순). */
+    internal fun archiveYearOptions(): List<Int> = RankEngine.archiveYearOptions(data)
+
+    /** 선택한 연도의 아카이브 데이터(아직 안 불러왔으면 null). */
+    internal fun selectedArchive(): RankingData? = archiveYear?.let { archiveCache[it] }
+
+    internal fun toggleYearMenu() {
+        yearMenuOpen = !yearMenuOpen
+        render()
+    }
+
+    internal fun closeYearMenu() {
+        if (!yearMenuOpen) return
+        yearMenuOpen = false
+        render()
+    }
+
+    /** 드롭다운에서 '현재 (실시간·기간)' 선택 — 연도 아카이브를 닫고 실시간 순위로 돌아간다. */
+    internal fun selectLiveRanking() {
+        yearMenuOpen = false
+        sheetKind = null
+        if (archiveYear == null) {
+            render()
+            return
+        }
+        archiveYear = null
+        archiveError = false
+        archiveLoading = false
+        rankListKey = ""
+        render()
+    }
+
+    /** 기간 칩을 누르면 연도 아카이브를 닫고 그 기간의 실시간 순위로 돌아간다. */
+    internal fun selectPeriodFromArchive(next: String) {
+        yearMenuOpen = false
+        sheetKind = null
+        archiveYear = null
+        archiveError = false
+        archiveLoading = false
+        if (RankEngine.PERIODS.contains(next)) period = next
+        rankListKey = ""
+        render()
+    }
+
+    /** 연도 선택 — 메모리 캐시 → 디스크 캐시 → 원격 순으로 연간 순위를 읽어 보여 준다. */
+    internal fun selectArchiveYear(year: Int) {
+        yearMenuOpen = false
+        sheetKind = null
+        sheetItem = null
+        archiveYear = year
+        archiveError = false
+        rankListKey = ""
+        archiveCache[year]?.let {
+            archiveLoading = false
+            render()
+            return
+        }
+        assembleArchive(year)
+        render()
+    }
+
+    /** 아카이브 데이터를 메모리·디스크 캐시에서 찾고, 없으면 원격에서 읽는다. */
+    private fun assembleArchive(year: Int) {
+        DataRepository.loadYearlyCache(this, year)?.let {
+            archiveCache[year] = it
+            archiveLoading = false
+            archiveError = false
+            return
+        }
+        val fetcher = yearlyFetcher
+        if (fetcher != null) {
+            // 테스트 훅 — 스레드 없이 즉시 호출
+            val fetched = runCatching { fetcher(year) }.getOrNull()
+            if (fetched != null) {
+                archiveCache[year] = fetched
+                archiveLoading = false
+                archiveError = false
+            } else {
+                archiveLoading = false
+                archiveError = !tryCurrentYearFallback(year)
+            }
+            return
+        }
+        if (DataRepository.isTestEnvironment()) {
+            archiveLoading = false
+            archiveError = !tryCurrentYearFallback(year)
+            return
+        }
+        archiveLoading = true
+        launchArchiveFetch(year)
+    }
+
+    private fun launchArchiveFetch(year: Int) {
+        val url = yearlyArchiveUrl(year)
+        Thread {
+            val fetched = DataRepository.fetchYearlyRemote(this, url, year)
+            runOnUiThread {
+                if (archiveYear != year) return@runOnUiThread
+                if (fetched != null) {
+                    archiveCache[year] = fetched
+                    archiveLoading = false
+                    archiveError = false
+                } else {
+                    archiveLoading = false
+                    archiveError = !tryCurrentYearFallback(year)
+                }
+                render()
+            }
+        }.start()
+    }
+
+    /**
+     * 오프라인 폴백 — 지금 rankings.json 이 '선택한 해'의 기록만 담고 있으면(수집 시작이 그 해 안)
+     * 365일 누적 목록이 곧 그 해의 연간 누적과 같다. (예: 2027년 안에서 2027년 선택)
+     * 지난해 아카이브는 별도 파일이 있어야 하므로 폴백하지 않는다.
+     */
+    internal fun tryCurrentYearFallback(year: Int): Boolean {
+        val date = data.updatedAtKst.take(10)
+        val dataYear = date.take(4).toIntOrNull() ?: return false
+        if (dataYear != year) return false
+        val p365 = data.periods[RankEngine.P_365D] ?: return false
+        if (p365.isEmpty()) return false
+        val meta = data.periodMeta[RankEngine.P_365D]
+        val recordedDays = meta?.samples ?: data.collectDay
+        if (recordedDays <= 0) return false
+        // 수집한 모든 날이 올해 안에 들어와야 365일 누적으로 그 해를 대표할 수 있다.
+        val dayOfYear = try {
+            java.time.LocalDate.parse(date).dayOfYear
+        } catch (_: Throwable) {
+            return false
+        }
+        if (recordedDays > dayOfYear) return false
+        val firstDate = try {
+            java.time.LocalDate.parse(date).minusDays((recordedDays - 1).toLong()).toString()
+        } catch (_: Throwable) {
+            ""
+        }
+        val synth = data.copy(
+            periodMeta = mapOf(RankEngine.ARCHIVE_PERIOD to PeriodMeta(recordedDays, recordedDays, partial = true)),
+            periods = mapOf(RankEngine.ARCHIVE_PERIOD to p365),
+            periodByGenre = data.periodByGenre[RankEngine.P_365D]
+                ?.let { mapOf(RankEngine.ARCHIVE_PERIOD to it) } ?: emptyMap(),
+            // 아카이브 파일과 같은 순수 연간 데이터로 만든다(실시간 목록은 비워 검색·목록이 연간 것만 보게).
+            current = emptyMap(),
+            byGenre = emptyMap(),
+            netflix = null,
+            archiveFrom = firstDate,
+            archiveTo = date,
+        )
+        archiveCache[year] = synth
+        archiveError = false
+        archiveLoading = false
+        return true
+    }
+
+    /** 아카이브를 불러오지 못했을 때 '다시 시도'. */
+    internal fun retryArchive() {
+        val year = archiveYear ?: return
+        archiveCache.remove(year)
+        archiveError = false
+        rankListKey = ""
+        assembleArchive(year)
         render()
     }
 
@@ -308,6 +495,14 @@ class MainActivity : AppCompatActivity() {
                 if (fetched != null) {
                     data = fetched
                     normalizeSelection()
+                    val selectedYear = archiveYear
+                    if (selectedYear != null) {
+                        // 새 데이터 기준으로 선택한 연도 아카이브를 다시 읽는다(보던 연도는 유지).
+                        archiveCache.clear()
+                        archiveError = false
+                        archiveLoading = false
+                        assembleArchive(selectedYear)
+                    }
                     render()
                     if (!silent) toast(getString(R.string.toast_updated))
                 } else {

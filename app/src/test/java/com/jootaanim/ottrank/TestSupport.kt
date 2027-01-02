@@ -45,6 +45,10 @@ fun clearPrefs() {
         .edit().clear().commit()
     File(appContext().filesDir, "rankings_cache.json").delete()
     File(appContext().filesDir, "rankings_cache.json.tmp").delete()
+    // v1.0.7 — 연도별 아카이브 캐시도 테스트마다 지운다
+    appContext().filesDir.listFiles()?.filter {
+        it.name.startsWith("yearly_") && (it.name.endsWith(".json") || it.name.endsWith(".tmp"))
+    }?.forEach { it.delete() }
 }
 
 fun idle(rounds: Int = 3) {
