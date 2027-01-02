@@ -110,9 +110,23 @@ GENRE_BATCH_ALIASES = 40 # 한 GraphQL 요청에 묶는 장르 보강 alias 수 
 # 그래서 한 요청에 담는 edges(alias 수 × first) 합을 1,350 이하로 묶는다. (first 100 → alias 13개씩)
 GENRE_BATCH_EDGE_BUDGET = 1350
 PERIOD_TOP = 100         # 기간(1일·1주·1달·1년) 집계 상위 개수 (일별 스냅샷도 이 수만큼 누적)
-# v1.0.4 — 기간별 장르 목록(byGenre)을 일별 스냅샷에 함께 누적하는 국가(파일 크기를 생각해 KR 전체(OTT=all)만).
+# 기간별 장르 목록(byGenre)을 일별 스냅샷에 함께 누적하는 국가(파일 크기를 생각해 KR 만 — v1.0.4 부터 KR 전체(OTT=all), 이후 KR 모든 OTT).
 PERIOD_GENRE_COUNTRIES = ("KR",)
-BG_PREFIX = "bg:"        # daily[국가] 안에서 장르별 누적 키 접두사 (예: bg:rly)
+BG_PREFIX = "bg:"        # daily[국가] 안에서 장르별 누적 키 접두사 (예: 전체=bg:rly · OTT별=bg:tvk:rly)
+BG_ALL = "all"          # 전체(OTT=all) — 기존 daily 파일과 호환되도록 접두사만 붙인 키(bg:<장르>)를 쓴다
+
+
+def bg_key(platform: str, genre: str) -> str:
+    """일별 스냅샷의 기간별 장르 누적 키.
+
+    - 전체(OTT="all"): 기존과 같은 "bg:<장르>" (이미 쌓인 daily 파일의 누적을 그대로 이어 쓴다)
+    - 개별 OTT: "bg:<OTT>:<장르>" (예: bg:tvk:rly)
+    """
+    if platform == BG_ALL:
+        return BG_PREFIX + genre
+    return f"{BG_PREFIX}{platform}:{genre}"
+
+
 HISTORY_POINTS_CAP = 31  # (이전 점수식 31-순위 참고값) 이제 period_points() 선형 배점을 쓴다
 HISTORY_MAX_POINTS = 30  # 정규화 기준(1위 점수) — 1위=30점 … PERIOD_TOP위=1점
 
@@ -715,12 +729,13 @@ def update_daily_snapshot(daily: dict, current: dict, kst_date: str) -> dict:
         cd = daily.setdefault("countries", {}).setdefault(code, {})
         for key, items in cdata["lists"].items():
             _accumulate_daily(cd.setdefault(key, {}), items)
-        # v1.0.4 — KR 장르별 기간 누적: current[KR].byGenre["all"][장르] 상위 100개를 "bg:<장르>" 키로 누적한다.
+        # KR 장르별 기간 누적(v1.0.4~): current[KR].byGenre[OTT][장르] 상위 100개를 누적한다.
+        # 전체(OTT=all)는 "bg:<장르>", 개별 OTT 는 "bg:<OTT>:<장르>" 키.
         if code in PERIOD_GENRE_COUNTRIES:
-            bg_all = (cdata.get("byGenre") or {}).get("all") or {}
-            for gid, items in bg_all.items():
-                if items:
-                    _accumulate_daily(cd.setdefault(BG_PREFIX + gid, {}), items)
+            for pkey, genres in (cdata.get("byGenre") or {}).items():
+                for gid, items in (genres or {}).items():
+                    if items:
+                        _accumulate_daily(cd.setdefault(bg_key(pkey, gid), {}), items)
         # 오늘 파일이 너무 커지지 않게 목록마다 상위 PERIOD_TOP개만 유지(전체·OTT별·장르별 동일)
         for key in list(cd.keys()):
             kd = cd[key]
@@ -796,16 +811,21 @@ def build_periods(hist_dir: Path, today: dt.date, current: dict) -> tuple[dict, 
             per_country[code] = {}
             for key in cdata["lists"].keys():
                 per_country[code][key] = aggregate_period(files, code, key)
-            # v1.0.4 — KR 기간별 장르 목록(byGenre["all"][장르], 장르마다 최대 100개).
-            # daily 의 "bg:<장르>" 누적분을 합산한다. KR 이 아니면 없다.
+            # KR 기간별 장르 목록(v1.0.4~) — current[KR].byGenre 의 모든 OTT(전체 포함) × 장르마다 최대 100개.
+            # daily 의 "bg:<장르>"(전체) · "bg:<OTT>:<장르>"(OTT별) 누적분을 합산한다. KR 이 아니면 없다.
             if code in PERIOD_GENRE_COUNTRIES:
                 by_genre = {}
-                for g in GENRES:
-                    lst = aggregate_period(files, code, BG_PREFIX + g["id"])
-                    if lst:
-                        by_genre[g["id"]] = lst
+                # current.KR.byGenre 에 실제로 있는 OTT 키만 만든다(장르 보강이 없는 OTT 는 기존 기간 목록 필터로 폴백).
+                for pkey in (cdata.get("byGenre") or {}).keys():
+                    gmap = {}
+                    for g in GENRES:
+                        lst = aggregate_period(files, code, bg_key(pkey, g["id"]))
+                        if lst:
+                            gmap[g["id"]] = lst
+                    if gmap:
+                        by_genre[pkey] = gmap
                 if by_genre:
-                    per_country[code]["byGenre"] = {"all": by_genre}
+                    per_country[code]["byGenre"] = by_genre
         periods[pid] = per_country
         meta[pid] = {"days": days, "samples": len(files), "partial": len(files) < days}
     return periods, meta

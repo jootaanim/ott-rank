@@ -349,13 +349,17 @@ class HistoryTest(unittest.TestCase):
         cur = self._cur_with_genre(100)
         daily = collect.update_daily_snapshot({}, cur, "2027-01-02")
         kr = daily["countries"]["KR"]
-        # KR 전체(all) 장르 목록을 "bg:<장르>" 키로 누적한다(OTT별 장르 목록은 누적하지 않는다)
+        # KR 전체(all) 장르 목록은 기존과 같이 "bg:<장르>" 키로 누적한다(이전 daily 파일과 호환).
         self.assertEqual(len(kr["bg:rly"]), 100)
         self.assertEqual(len(kr["bg:drm"]), 100)
-        self.assertNotIn("bg:x", kr)
         self.assertEqual(kr["bg:rly"]["r1"]["pts"], 30.0)
         self.assertEqual(kr["bg:rly"]["r100"]["pts"], 1.0)
         self.assertEqual(kr["bg:rly"]["r1"]["g"], ["rly"])
+        # 개별 OTT(nfx)의 장르 목록도 "bg:<OTT>:<장르>" 키로 함께 누적한다.
+        self.assertEqual(len(kr["bg:nfx:rly"]), 100)
+        self.assertEqual(kr["bg:nfx:rly"]["x1"]["pts"], 30.0)
+        self.assertEqual(kr["bg:nfx:rly"]["x100"]["pts"], 1.0)
+        self.assertEqual(kr["bg:nfx:rly"]["x1"]["g"], ["rly"])
         # 기존 전체·OTT별 목록은 그대로
         self.assertEqual(len(kr["all"]), 100)
         self.assertEqual(len(kr["nfx"]), 3)
@@ -365,6 +369,14 @@ class HistoryTest(unittest.TestCase):
         daily2 = collect.update_daily_snapshot(daily, cur, "2027-01-02")
         self.assertEqual(daily2["countries"]["KR"]["bg:rly"]["r1"]["pts"], 60.0)
         self.assertEqual(daily2["countries"]["KR"]["bg:rly"]["r1"]["n"], 2)
+        self.assertEqual(daily2["countries"]["KR"]["bg:nfx:rly"]["x1"]["pts"], 60.0)
+        self.assertEqual(daily2["countries"]["KR"]["bg:nfx:rly"]["x1"]["n"], 2)
+
+    def test_v104_bg_key_is_backward_compatible_for_all_and_namespaced_per_ott(self):
+        self.assertEqual(collect.bg_key("all", "rly"), "bg:rly")
+        self.assertEqual(collect.bg_key("tvk", "rly"), "bg:tvk:rly")
+        self.assertEqual(collect.bg_key("nfx", "rly"), "bg:nfx:rly")
+        self.assertNotEqual(collect.bg_key("tvk", "rly"), collect.bg_key("all", "rly"))
 
     def test_v104_build_periods_has_kr_period_bygenre_with_100(self):
         with tempfile.TemporaryDirectory() as td:
@@ -393,6 +405,15 @@ class HistoryTest(unittest.TestCase):
                 self.assertTrue(all("rly" in x["genres"] for x in bg["rly"]))
                 self.assertTrue(all(x["score"] in range(1, 101) for x in bg["rly"]))
                 self.assertIn("samples", bg["rly"][0])
+                # 개별 OTT(nfx) 도 기간별 장르 목록이 100개씩 만들어진다(v1.0.4 이후: KR 모든 OTT).
+                self.assertEqual(set(periods[pid]["KR"]["byGenre"].keys()), {"all", "nfx"}, pid)
+                nfx_bg = periods[pid]["KR"]["byGenre"]["nfx"]
+                self.assertEqual(len(nfx_bg["rly"]), 100, pid)
+                self.assertEqual([x["rank"] for x in nfx_bg["rly"]], list(range(1, 101)))
+                self.assertTrue(all("rly" in x["genres"] for x in nfx_bg["rly"]))
+                self.assertEqual(nfx_bg["rly"][0]["id"], "x1")
+                # nfx 에는 rly 만 있는 데이터 — drm 키는 만들지 않는다
+                self.assertNotIn("drm", nfx_bg)
             # 1일은 오늘 파일만 사용 — rly 1위는 r2(오늘 1위)
             self.assertEqual(periods["1d"]["KR"]["byGenre"]["all"]["rly"][0]["id"], "r2")
             # 7일은 이틀치 평균
