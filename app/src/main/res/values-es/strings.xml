@@ -64,10 +64,11 @@
     <string name="compare_platform_title">Top 3 por OTT</string>
     <string name="compare_country_title">N.º 1 por país</string>
     <string name="compare_no_data">No hay ranking de esta OTT en este país</string>
-    <string name="genre_share_title">Títulos por género</string>
+    <string name="genre_share_title">Títulos y proporción por género</string>
     <string name="genre_top_title">Top 3 por género</string>
-    <string name="genre_share_basis">En %1$s · títulos por género (%2$d géneros)</string>
+    <string name="genre_share_basis">%1$s · títulos por género en el Top %2$d (proporción)</string>
     <string name="genre_titles_count">%1$d títulos</string>
+    <string name="genre_count_share">%1$d (%2$d%%)</string>
     <string name="settings_title">Ajustes</string>
     <string name="settings_sub">Ajustes de la aplicación</string>
     <string name="section_default_country">País predeterminado</string>

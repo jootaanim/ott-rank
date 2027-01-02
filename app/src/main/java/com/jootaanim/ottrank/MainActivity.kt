@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -71,6 +72,9 @@ class MainActivity : AppCompatActivity() {
     internal lateinit var tabBar: LinearLayout
     internal var bannerAdView: AdView? = null
     internal val tabViews = ArrayList<TextView>()
+    /** v1.0.5 — 하단 탭바 아이콘 · 탭 컨테이너(선택 시 강조 알약 배경). */
+    internal val tabIcons = ArrayList<ImageView>()
+    internal val tabItems = ArrayList<LinearLayout>()
     internal var refreshButton: TextView? = null
 
     private var insetTop = 0
@@ -354,7 +358,10 @@ class MainActivity : AppCompatActivity() {
             val selected = i == tab
             v.setTextColor(if (selected) p.accent else p.textSecondary)
             v.typeface = if (selected) boldTypeface() else mediumTypeface()
-            v.background = if (selected) rounded(p.accentSoft, 18f) else rounded(0x00000000, 18f)
+            // v1.0.5 — 선택된 탭은 강조 알약 배경 + 강조색 아이콘·굵은 글자, 나머지는 회색 아이콘·글자.
+            tabIcons.getOrNull(i)?.setColorFilter(if (selected) p.accent else p.textSecondary)
+            tabItems.getOrNull(i)?.background =
+                if (selected) rounded(p.accentSoft, 18f, 1.5f, p.accent) else rounded(0x00000000, 18f)
         }
     }
 
@@ -464,7 +471,9 @@ class MainActivity : AppCompatActivity() {
     private fun setupBanner() {
         if (DataRepository.isTestEnvironment()) return
         try {
-            MobileAds.initialize(this) {}
+            // 규칙 13 — 18세 이상 성인 광고 제외: MobileAds.initialize(...) '직전'에
+            // 전역 RequestConfiguration 의 최대 광고 콘텐츠 등급을 전체이용가(G)로 잠근다.
+            AdSafety.configureThenInitialize(initialize = { MobileAds.initialize(this) {} })
             val widthDp = resources.configuration.screenWidthDp
             val adView = AdView(this).apply {
                 adUnitId = getString(R.string.admob_banner_unit_id)
@@ -557,30 +566,73 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(tabBar, LinearLayout.LayoutParams(MATCH, WRAP))
 
+        // v1.0.5 — 하단 탭바: 아이콘 + 더 큰 글자(선택 시 굵게 · 강조 알약) 로 시원하고 특징 있게.
         val tabDefs = listOf(
-            Triple(R.string.tab_rank, "tab_rank", TAB_RANK),
-            Triple(R.string.tab_compare, "tab_compare", TAB_COMPARE),
-            Triple(R.string.tab_genre, "tab_genre", TAB_GENRE),
-            Triple(R.string.tab_settings, "tab_settings", TAB_SETTINGS),
+            TabDef(R.string.tab_rank, R.drawable.ic_tab_rank, "tab_rank", "tab_icon_rank", "tab_label_rank", TAB_RANK),
+            TabDef(R.string.tab_compare, R.drawable.ic_tab_compare, "tab_compare", "tab_icon_compare", "tab_label_compare", TAB_COMPARE),
+            TabDef(R.string.tab_genre, R.drawable.ic_tab_genre, "tab_genre", "tab_icon_genre", "tab_label_genre", TAB_GENRE),
+            TabDef(R.string.tab_settings, R.drawable.ic_tab_settings, "tab_settings", "tab_icon_settings", "tab_label_settings", TAB_SETTINGS),
         )
         tabViews.clear()
-        for ((labelRes, tag, index) in tabDefs) {
-            val tv = TextView(this).apply {
-                text = getString(labelRes)
+        tabIcons.clear()
+        tabItems.clear()
+        // 360dp 폭에서도 10개 언어 탭 이름이 한 줄로 잘리지 않도록 실제 글자 폭을 재어
+        // 13.5sp 부터 9.5sp 까지 탭별로 조금씩 줄인다(한국어·영어는 13.5sp 그대로).
+        val density = resources.displayMetrics.density
+        val scaled = resources.displayMetrics.scaledDensity
+        val slotDp = (resources.displayMetrics.widthPixels / density - 12f) / tabDefs.size
+        val maxLabelDp = slotDp - 8f
+        fun labelFits(text: String, sp: Float): Boolean {
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.typeface = boldTypeface()
+            paint.textSize = sp * scaled
+            return paint.measureText(text) / density <= maxLabelDp
+        }
+        for (def in tabDefs) {
+            val label = getString(def.labelRes)
+            var labelSp = 13.5f
+            while (labelSp > 9.5f && !labelFits(label, labelSp)) labelSp -= 0.5f
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                includeFontPadding = false
                 isClickable = true
                 isFocusable = true
-                this.tag = tag
-                minimumHeight = dp(52f)
-                setOnClickListener { selectTab(index) }
+                tag = def.tag
+                setOnClickListener { selectTab(def.index) }
             }
-            tabBar.addView(tv, LinearLayout.LayoutParams(0, dp(52f), 1f))
+            val icon = ImageView(this).apply {
+                setImageResource(def.iconRes)
+                contentDescription = label
+                tag = def.iconTag
+            }
+            item.addView(icon, LinearLayout.LayoutParams(dp(24f), dp(24f)))
+            val tv = TextView(this).apply {
+                text = label
+                gravity = Gravity.CENTER
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, labelSp)
+                includeFontPadding = false
+                maxLines = 1
+                setPadding(0, dp(3f), 0, 0)
+                tag = def.labelTag
+            }
+            item.addView(tv, LinearLayout.LayoutParams(MATCH, WRAP))
+            tabBar.addView(item, LinearLayout.LayoutParams(0, dp(64f), 1f))
+            tabItems.add(item)
+            tabIcons.add(icon)
             tabViews.add(tv)
         }
         return root
     }
+
+    /** 하단 탭 정의 — v1.0.5 (아이콘 · 태그 · 순서). */
+    internal data class TabDef(
+        val labelRes: Int,
+        val iconRes: Int,
+        val tag: String,
+        val iconTag: String,
+        val labelTag: String,
+        val index: Int,
+    )
 
     companion object {
         const val TAB_RANK = 0

@@ -309,6 +309,9 @@ object RankingParser {
     }
 }
 
+/** 장르 트렌드 한 줄 — 장르 id · 그 목록 안 포함 작품 수 · 목록 대비 비중(%). */
+data class GenreShare(val id: String, val count: Int, val percent: Int)
+
 /** 한 목록의 출처·누적 상태. */
 data class RankResult(
     val items: List<TitleItem>,
@@ -507,7 +510,7 @@ object RankEngine {
         else -> "—"
     }
 
-    /** 장르 비중: 목록에서 장르가 등장한 횟수 내림차순. */
+    /** 장르 비중: 목록에서 장르 태그가 붙은 작품 수 내림차순(같으면 장르 id 순). */
     fun genreCounts(items: List<TitleItem>): List<Pair<String, Int>> {
         val map = HashMap<String, Int>()
         for (it in items) {
@@ -515,6 +518,19 @@ object RankEngine {
         }
         return map.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .map { it.key to it.value }
+    }
+
+    /**
+     * 장르 트렌드(v1.0.5) — 선택한 TOP 목록(예: 전체 TOP 100) 안에서
+     * 장르 태그가 붙은 작품 수와 그 목록 대비 비중(%)을 내림차순으로 계산한다.
+     * 한 작품이 여러 장르를 가질 수 있어 비중 합이 100% 를 넘을 수 있다.
+     */
+    fun genreShares(items: List<TitleItem>): List<GenreShare> {
+        val total = items.size
+        if (total == 0) return emptyList()
+        return genreCounts(items).map { (id, count) ->
+            GenreShare(id, count, Math.round(count * 100f / total))
+        }
     }
 
     /** 국내(선택 국가) OTT별 1위 목록 — 비교 탭에서 사용. */

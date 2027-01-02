@@ -64,10 +64,11 @@
     <string name="compare_platform_title">Top 3 theo OTT</string>
     <string name="compare_country_title">Số 1 theo quốc gia</string>
     <string name="compare_no_data">Không có xếp hạng OTT này ở quốc gia này</string>
-    <string name="genre_share_title">Số tựa theo thể loại</string>
+    <string name="genre_share_title">Số tựa &amp; tỷ lệ theo thể loại</string>
     <string name="genre_top_title">Top 3 theo thể loại</string>
-    <string name="genre_share_basis">Trên %1$s · số tựa theo thể loại (%2$d thể loại)</string>
+    <string name="genre_share_basis">%1$s · số tựa theo thể loại trong Top %2$d (tỷ lệ)</string>
     <string name="genre_titles_count">%1$d tựa</string>
+    <string name="genre_count_share">%1$d (%2$d%%)</string>
     <string name="settings_title">Cài đặt</string>
     <string name="settings_sub">Cài đặt ứng dụng</string>
     <string name="section_default_country">Quốc gia mặc định</string>

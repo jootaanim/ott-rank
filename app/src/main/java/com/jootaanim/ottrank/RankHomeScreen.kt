@@ -18,7 +18,7 @@ import android.widget.TextView
 
 /**
  * 1탭 — 실시간 순위(홈).
- * 상단: 앱 제목 · 마지막 업데이트 · 갱신 버튼 · 문의 버튼
+ * 상단: 앱 제목 · 마지막 업데이트 · 갱신 버튼 (v1.0.5 — 우측 상단 i 버튼 제거, 문의는 설정 탭에서)
  * 프로그램명 검색창 → 기간 칩 한 줄 + 국가/OTT/장르 필터 + (검색 결과 또는 순위 카드 목록) + 기준 안내.
  */
 internal fun MainActivity.buildRankScreen(): View {
@@ -73,27 +73,7 @@ internal fun MainActivity.buildRankScreen(): View {
         setOnClickListener { refresh() }
     }
     refreshButton = refresh
-    header.addView(
-        refresh,
-        LinearLayout.LayoutParams(WRAP, dp(40f)).apply { rightMargin = dp(6f) }
-    )
-
-    val infoBtn = TextView(this).apply {
-        text = "i"
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        setTextColor(p.accent)
-        typeface = boldTypeface()
-        includeFontPadding = false
-        background = rippleBg(p.accentSoft, 20f, p.ripple)
-        isClickable = true
-        isFocusable = true
-        minimumHeight = dp(40f)
-        minimumWidth = dp(40f)
-        tag = "btn_contact"
-        setOnClickListener { showInfoDialog() }
-    }
-    header.addView(infoBtn, LinearLayout.LayoutParams(dp(40f), dp(40f)))
+    header.addView(refresh, LinearLayout.LayoutParams(WRAP, dp(40f)))
     addBlock(col, header, bottomDp = 12f)
 
     // ── 프로그램명 검색창 (v1.0.2) ──

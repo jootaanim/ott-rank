@@ -139,7 +139,7 @@ class BrandingAndLocaleTest {
                 R.string.label_weeks_top10, R.string.label_source, R.string.source_justwatch,
                 R.string.source_netflix, R.string.compare_platform_title, R.string.compare_country_title,
                 R.string.compare_no_data, R.string.genre_share_title, R.string.genre_top_title,
-                R.string.genre_share_basis, R.string.genre_titles_count, R.string.settings_title,
+                R.string.genre_share_basis, R.string.genre_titles_count, R.string.genre_count_share, R.string.settings_title,
                 R.string.settings_sub, R.string.section_default_country, R.string.default_country_desc,
                 R.string.section_data, R.string.data_basis_title, R.string.data_basis_body,
                 R.string.data_sources, R.string.source_justwatch_desc, R.string.source_netflix_desc,
@@ -160,7 +160,7 @@ class BrandingAndLocaleTest {
             )) {
                 assertTrue("non-blank $tag ${c.getString(id)}", c.getString(id).isNotBlank())
             }
-            assertEquals("v1.0.4", c.getString(R.string.app_version_label))
+            assertEquals("v1.0.5", c.getString(R.string.app_version_label))
             assertEquals("psdus", c.getString(R.string.operator_name))
             assertEquals("psdus0331@gmail.com", c.getString(R.string.contact_email))
             assertEquals("com.jootaanim.ottrank", c.getString(R.string.app_package))
@@ -304,6 +304,7 @@ class BrandingAndLocaleTest {
             assertTrue(c.getString(R.string.note_partial, 1, 1, 7).isNotBlank())
             assertTrue(c.getString(R.string.note_netflix_week, "2026-12-27").isNotBlank())
             assertTrue(c.getString(R.string.genre_share_basis, "Netflix", 20).isNotBlank())
+            assertTrue(c.getString(R.string.genre_count_share, 42, 42).contains("42"))
             assertTrue(c.getString(R.string.detail_rank_value, 3).isNotBlank())
             assertTrue(c.getString(R.string.label_weeks_top10, 4).isNotBlank())
             assertTrue(c.getString(R.string.updated_at, "2027-01-01 12:30").isNotBlank())
@@ -443,6 +444,31 @@ class BrandingAndLocaleTest {
         val gradle = File(root, "app/build.gradle.kts").readText(Charsets.UTF_8)
         assertTrue("AdMob 포함", gradle.contains("play-services-ads"))
         assertFalse("billing 의존성 없음", gradle.lowercase().contains("billing"))
+    }
+
+    @Test
+    fun genreTrendV105Strings_translatedInAllTenLocales_andKoreanMatchesSpec() {
+        val enTitle = localized("en").getString(R.string.genre_share_title)
+        val enBasis = localized("en").getString(R.string.genre_share_basis, "ALL", 100)
+        val enCount = localized("en").getString(R.string.genre_count_share, 42, 42)
+        for (tag in locales) {
+            val c = localized(tag)
+            val title = c.getString(R.string.genre_share_title)
+            val basis = c.getString(R.string.genre_share_basis, "ALL", 100)
+            val count = c.getString(R.string.genre_count_share, 42, 42)
+            assertTrue("$tag title", title.isNotBlank())
+            assertTrue("$tag basis=$basis", basis.contains("100") && basis.contains("ALL"))
+            assertTrue("$tag count=$count", count.contains("42") && count.contains("%"))
+            if (tag != "en") {
+                assertFalse("$tag title translated", title == enTitle)
+                assertFalse("$tag basis translated", basis == enBasis)
+                assertFalse("$tag count translated", count == enCount)
+            }
+        }
+        val ko = localized("ko")
+        assertEquals("장르별 작품 수 · 비중", ko.getString(R.string.genre_share_title))
+        assertEquals("전체 · TOP 100 안에서 장르별 포함 작품 수 · 비중", ko.getString(R.string.genre_share_basis, "전체", 100))
+        assertEquals("42개 (42%)", ko.getString(R.string.genre_count_share, 42, 42))
     }
 
     @Test

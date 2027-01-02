@@ -73,7 +73,13 @@ class MainActivityTest {
         assertNotNull(findTag(decor(act), "filter_platform"))
         assertNotNull(findTag(decor(act), "filter_genre"))
         assertNotNull(findTag(decor(act), "btn_refresh"))
-        assertNotNull(findTag(decor(act), "btn_contact"))
+        // v1.0.5 — 우측 상단 i(문의) 버튼 제거: 헤더에는 제목과 '↻ 갱신' 버튼만 오른쪽 끝에 정렬된다.
+        assertNull("헤더 i 버튼 제거", findTag(decor(act), "btn_contact"))
+        // 규칙 15 — 홈 화면에는 'i' 버튼은 물론 '문의' / '문의하기' 버튼도 없고, 문의·앱 정보는 설정 탭에만 둔다.
+        assertFalse("홈에 문의 버튼 없음", t.any { it.contains("문의") })
+        val header = findTag(decor(act), "rank_header") as LinearLayout
+        assertEquals("헤더 자식 = 제목 + 갱신 버튼", 2, header.childCount)
+        assertEquals("btn_refresh", header.getChildAt(header.childCount - 1).tag)
         // 순위 카드 — 1위부터 30개
         assertEquals(30, findAllTags(decor(act), "rank_card_").size)
         val firstTitle = (findTag(decor(act), "title_1") as TextView).text.toString()
@@ -387,7 +393,7 @@ class MainActivityTest {
         assertNotNull(findTag(decor(act), "settings_default_country"))
         assertNotNull(findTag(decor(act), "btn_settings_contact"))
         assertNotNull(findTag(decor(act), "btn_settings_privacy"))
-        assertEquals("v1.0.4", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
+        assertEquals("v1.0.5", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
 
         clickTag(decor(act), "tab_rank")
         assertEquals(MainActivity.TAB_RANK, act.tab)
@@ -496,9 +502,11 @@ class MainActivityTest {
     }
 
     @Test
-    fun infoDialog_fromHeader_showsContactDetailsAndActions() {
+    fun infoDialog_fromSettingsContact_showsContactDetailsAndActions() {
         val act = launchMain()
-        clickTag(decor(act), "btn_contact")
+        // v1.0.5 — 홈 헤더의 i 버튼은 없어지고 문의·앱 정보는 설정 탭에서 연다.
+        clickTag(decor(act), "tab_settings")
+        clickTag(decor(act), "btn_settings_contact")
         val dialogView = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window?.decorView
         assertNotNull("info dialog", dialogView)
         val out = ArrayList<String>()
@@ -568,7 +576,7 @@ class MainActivityTest {
                 assertTrue("$tag height=${v.height}", v.height >= act.dp(40f))
             }
         }
-        assertMin(listOf("btn_refresh", "btn_contact", "period_now", "period_7d", "filter_country"))
+        assertMin(listOf("btn_refresh", "period_now", "period_7d", "filter_country"))
         for (t in listOf("tab_rank", "tab_compare", "tab_genre", "tab_settings")) {
             val v = findTag(decor(act), t)!!
             assertTrue("$t height=${v.height}", v.height >= act.dp(52f))
@@ -823,27 +831,77 @@ class MainActivityTest {
     }
 
     @Test
-    fun genreTrendTab_showsEveryGenreWith100OrMoreAndVarietyName() {
+    fun genreTrendTab_countsGenresWithinTop100_descendingWithSingleLineShares() {
         val act = launchMain()
-        assumeTrue("v1.0.3 장르 보강 시드 필요", act.data.byGenre.isNotEmpty())
         clickTag(decor(act), "tab_genre")
+        // v1.0.5 — '전체 TOP 100' 목록 안에서 장르 태그가 붙은 작품 수를 센다(장르별 보강 목록 크기가 아님).
+        val top = RankEngine.listFor(act.data, "KR", "all", RankEngine.GENRE_ALL, "now").items
+        assertEquals(100, top.size)
+        val expected = RankEngine.genreShares(top)
+        assertTrue("장르 비중 2개 이상", expected.size >= 2)
+        // 내림차순 정렬 — 같은 수면 장르 id 순
+        for (i in 1 until expected.size) {
+            val prev = expected[i - 1]
+            val cur = expected[i]
+            assertTrue("내림차순 위반 ${prev.id}=${prev.count} < ${cur.id}=${cur.count}", prev.count > cur.count || (prev.count == cur.count && prev.id < cur.id))
+        }
+        assertTrue("모든 막대가 같은 100 이 아니다", expected.map { it.count }.toSet().size > 1)
+        assertEquals(top.count { it.genres.contains("drm") }, expected.first { it.id == "drm" }.count)
+        // 모든 장르가 TOP 100 목록에서 나온 실제 개수와 일치한다
+        for (g in act.data.genres) {
+            val n = top.count { it.genres.contains(g.id) }
+            val share = expected.firstOrNull { it.id == g.id }
+            if (n == 0) {
+                assertNull("목록에 없는 장르는 막대도 없다: ${g.id}", findTag(decor(act), "genre_bar_${g.id}"))
+            } else {
+                assertNotNull("genre_bar_${g.id}", findTag(decor(act), "genre_bar_${g.id}"))
+                assertNotNull("genre_card_${g.id}", findTag(decor(act), "genre_card_${g.id}"))
+                assertEquals(n, share!!.count)
+                assertEquals(Math.round(n * 100f / top.size), share.percent)
+            }
+        }
+        // 막대 순서 = 내림차순 (첫 막대가 가장 많은 장르)
+        val barTags = findAllTags(decor(act), "genre_bar_").map { it.tag.toString() }
+        assertEquals(expected.take(12).map { "genre_bar_${it.id}" }, barTags)
+
+        // 오른쪽 숫자 '42개 (42%)' — 한 줄 고정 · '10 / 0' 줄바꿈/잘림 없음
+        layoutActivity(act)
+        val first = expected.first()
+        val countTv = findTag(decor(act), "genre_count_${first.id}") as TextView
+        assertEquals("${first.count}개 (${first.percent}%)", countTv.text.toString())
+        assertEquals(1, countTv.maxLines)
+        val layout = countTv.layout
+        assertNotNull(layout)
+        assertEquals("한 줄", 1, layout.lineCount)
+        assertTrue("잘림: line=${layout.getLineWidth(0)} width=${countTv.width}", layout.getLineWidth(0) <= countTv.width + 0.5f)
+        assertEquals("말줄임 없음", 0, layout.getEllipsisCount(0))
+        assertTrue("숫자 칸 폭 ${countTv.width} >= 80dp", countTv.width >= act.dp(80f))
+        // 기준 문구에 'TOP 100' 과 '비중' 의미가 드러난다
+        val basis = textOf(findTag(decor(act), "genre_share_basis"))
+        assertTrue("기준 문구: $basis", basis.contains("TOP 100") && basis.contains("비중"))
+
+        // 장르별 인기 Top 3 카드도 같은 TOP 100 목록 안 작품(개수 일치)으로 만든다
+        val rlyInTop = top.filter { it.genres.contains("rly") }
+        val rlyTop = rlyInTop.take(3).map { it.title }
+        val rlyCard = findTag(decor(act), "genre_card_rly")!!
+        val rlyTitles = ArrayList<String>()
+        collectTexts(rlyCard, rlyTitles)
+        assertTrue("rly 카드: $rlyTitles", rlyTitles.contains("예능·리얼리티"))
+        assertTrue("rly 카드 개수 표시: $rlyTitles", rlyTitles.contains("${rlyInTop.size}개"))
+        for ((i, title) in rlyTop.withIndex()) {
+            assertTrue("rly Top3 ${i + 1}위 '$title': $rlyTitles", rlyTitles.contains(title))
+        }
+        assertEquals(rlyTop.size, findAllTags(rlyCard, "genre_item_rly_").size)
+        // TVING 선택 시에도 TOP 100 기준 내림차순(예능·리얼리티 8개 등)
         clickTag(decor(act), "filter_platform")
         clickTag(decor(act), "opt_platform_tvk")
-        // 장르별 작품 수 막대·카드가 12개 장르 모두 나온다
-        for (g in act.data.genres) {
-            assertNotNull("genre_bar_${g.id}", findTag(decor(act), "genre_bar_${g.id}"))
-            assertNotNull("genre_card_${g.id}", findTag(decor(act), "genre_card_${g.id}"))
-        }
-        val rlyCard = findTag(decor(act), "genre_card_rly")!!
-        val rlyTexts = ArrayList<String>()
-        collectTexts(rlyCard, rlyTexts)
-        assertTrue("rly 카드: $rlyTexts", rlyTexts.contains("예능·리얼리티"))
-        val rlyItems = RankEngine.genreItems(act.data, "KR", "tvk", "rly")
-        assertTrue("tvk rly ${rlyItems.size}", rlyItems.size >= 100)
-        for (g in act.data.genres) {
-            val n = RankEngine.genreItems(act.data, "KR", "tvk", g.id).size
-            assertTrue("tvk ${g.id} $n", n >= 100)
-        }
+        val tvingTop = RankEngine.listFor(act.data, "KR", "tvk", RankEngine.GENRE_ALL, "now").items
+        val tvingExpected = RankEngine.genreShares(tvingTop)
+        val tvingBars = findAllTags(decor(act), "genre_bar_").map { it.tag.toString() }
+        assertEquals(tvingExpected.take(12).map { "genre_bar_${it.id}" }, tvingBars)
+        val rlyTv = tvingExpected.first { it.id == "rly" }
+        assertEquals(tvingTop.count { it.genres.contains("rly") }, rlyTv.count)
+        assertTrue("TVING 예능 수 ${rlyTv.count}", rlyTv.count < 100)
     }
 
     @Test

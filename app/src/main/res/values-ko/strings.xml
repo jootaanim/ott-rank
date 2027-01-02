@@ -64,10 +64,11 @@
     <string name="compare_platform_title">OTT별 1~3위</string>
     <string name="compare_country_title">국가별 1위 비교</string>
     <string name="compare_no_data">이 국가에는 이 OTT 순위가 없어요</string>
-    <string name="genre_share_title">장르별 작품 수</string>
+    <string name="genre_share_title">장르별 작품 수 · 비중</string>
     <string name="genre_top_title">장르별 인기 Top 3</string>
-    <string name="genre_share_basis">현재 %1$s · %2$d개 장르별 인기 작품 수</string>
+    <string name="genre_share_basis">%1$s · TOP %2$d 안에서 장르별 포함 작품 수 · 비중</string>
     <string name="genre_titles_count">%1$d개</string>
+    <string name="genre_count_share">%1$d개 (%2$d%%)</string>
     <string name="settings_title">설정</string>
     <string name="settings_sub">앱 설정</string>
     <string name="section_default_country">기본 국가</string>

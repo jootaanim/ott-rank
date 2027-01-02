@@ -64,10 +64,11 @@
     <string name="compare_platform_title">各 OTT 前三名</string>
     <string name="compare_country_title">各國第一名比較</string>
     <string name="compare_no_data">此國家沒有這家 OTT 的排行</string>
-    <string name="genre_share_title">各類型作品數</string>
+    <string name="genre_share_title">各類型作品數與佔比</string>
     <string name="genre_top_title">各類型人氣前三名</string>
-    <string name="genre_share_basis">目前 %1$s・%2$d 個類型的人氣作品數</string>
+    <string name="genre_share_basis">%1$s・TOP %2$d 內各類型作品數與佔比</string>
     <string name="genre_titles_count">%1$d 部</string>
+    <string name="genre_count_share">%1$d部 (%2$d%%)</string>
     <string name="settings_title">設定</string>
     <string name="settings_sub">應用程式設定</string>
     <string name="section_default_country">預設國家</string>

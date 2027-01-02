@@ -180,6 +180,30 @@ class ModelTest {
     }
 
     @Test
+    fun genreShares_v105_countTitlesInTop100WithSharePercent_descending() {
+        val top = RankEngine.listFor(data, "KR", "all", "all", "now").items
+        assertEquals(100, top.size)
+        val shares = RankEngine.genreShares(top)
+        assertTrue(shares.isNotEmpty())
+        // 내림차순 + 같은 수면 장르 id 오름차순
+        for (i in 1 until shares.size) {
+            val a = shares[i - 1]
+            val b = shares[i]
+            assertTrue("${a.id}(${a.count}) -> ${b.id}(${b.count})", a.count > b.count || (a.count == b.count && a.id < b.id))
+        }
+        // 실제 목록에서 장르 태그가 붙은 작품 수 · 목록 대비 비중(%)
+        for (s in shares) {
+            val n = top.count { it.genres.contains(s.id) }
+            assertEquals(s.id, n, s.count)
+            assertEquals(s.id, Math.round(n * 100f / top.size), s.percent)
+        }
+        // v1.0.4 처럼 모든 막대가 100 으로 똑같지 않다
+        assertTrue("장르별 수가 서로 다르다", shares.map { it.count }.toSet().size >= 5)
+        assertTrue("가장 많은 장르 < 100", shares.first().count < 100)
+        assertTrue(RankEngine.genreShares(emptyList()).isEmpty())
+    }
+
+    @Test
     fun enrich_fillsDescriptionAndGenresFromOverallList() {
         val nfxItem = data.current["KR"]!!["nfx"]!!.first()
         val enriched = RankEngine.enrich(data, "KR", nfxItem)
