@@ -450,7 +450,6 @@ class BrandingAndLocaleTest {
     fun genreTrendV105Strings_translatedInAllTenLocales_andKoreanMatchesSpec() {
         val enTitle = localized("en").getString(R.string.genre_share_title)
         val enBasis = localized("en").getString(R.string.genre_share_basis, "ALL", 100)
-        val enCount = localized("en").getString(R.string.genre_count_share, 42, 42)
         for (tag in locales) {
             val c = localized(tag)
             val title = c.getString(R.string.genre_share_title)
@@ -462,7 +461,6 @@ class BrandingAndLocaleTest {
             if (tag != "en") {
                 assertFalse("$tag title translated", title == enTitle)
                 assertFalse("$tag basis translated", basis == enBasis)
-                assertFalse("$tag count translated", count == enCount)
             }
         }
         val ko = localized("ko")

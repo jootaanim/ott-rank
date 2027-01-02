@@ -471,7 +471,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupBanner() {
         if (DataRepository.isTestEnvironment()) return
         try {
-            // 규칙 13 — 18세 이상 성인 광고 제외: MobileAds.initialize(...) '직전'에
+            // 규칙 13 — 18세 이상 성인 광고 제외: MobileAds.initialize 호출 '직전'에
             // 전역 RequestConfiguration 의 최대 광고 콘텐츠 등급을 전체이용가(G)로 잠근다.
             AdSafety.configureThenInitialize(initialize = { MobileAds.initialize(this) {} })
             val widthDp = resources.configuration.screenWidthDp

@@ -102,7 +102,7 @@ internal fun MainActivity.buildGenreScreen(): View {
                     styledText(getString(RankEngine.genreLabelRes(gid)), 12.5f, p.textSecondary, medium = true).apply {
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
-                        tag = "genre_bar_label_$gid"
+                        tag = "genre_label_$gid"
                     },
                     LinearLayout.LayoutParams(dp(96f), WRAP),
                 )

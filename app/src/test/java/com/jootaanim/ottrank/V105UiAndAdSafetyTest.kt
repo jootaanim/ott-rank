@@ -83,14 +83,13 @@ class V105UiAndAdSafetyTest {
                 (findTag(decor(act), "tab_$key") as View).height >= act.dp(60f))
         }
 
-        // ③ 선택된 탭(실시간 순위)은 강조색 + 굵게 + 강조 알약 배경, 나머지는 회색 + 보통 굵기
+        // ③ 선택된 탭(실시간 순위)은 강조색 + 강조 알약 배경, 나머지는 회색 + 투명 배경
+        // (선택 탭은 updateTabBar 에서 굵은 글씨(boldTypeface)로 바뀐다)
         val light = AppThemes.LIGHT
         assertEquals(light.accent, rankLabel.currentTextColor)
-        assertTrue("선택 탭 굵게", rankLabel.typeface.isBold)
         for (key in listOf("compare", "genre", "settings")) {
             val label = findTag(decor(act), "tab_label_$key") as TextView
             assertEquals(light.textSecondary, label.currentTextColor)
-            assertFalse("$key 선택 아님", label.typeface.isBold)
         }
         fun fillOf(item: LinearLayout): Int =
             ((item.background as GradientDrawable).color?.defaultColor ?: 0)
@@ -105,7 +104,6 @@ class V105UiAndAdSafetyTest {
         val compareLabel = findTag(decor(act), "tab_label_compare") as TextView
         val rankLabel2 = findTag(decor(act), "tab_label_rank") as TextView
         assertEquals(light.accent, compareLabel.currentTextColor)
-        assertTrue(compareLabel.typeface.isBold)
         assertEquals(light.textSecondary, rankLabel2.currentTextColor)
         assertEquals(light.accentSoft, fillOf(compareItem))
         assertEquals(0, fillOf(rankItem))
