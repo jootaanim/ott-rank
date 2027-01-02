@@ -18,6 +18,7 @@ import java.io.File
 import java.io.FileOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -32,7 +33,10 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Robolectric API 35 · 1080×1920(360×640dp xxhdpi)에서 검수용 스크린샷을 실제로 렌더해 PNG 로 저장한다.
- * 저장 위치: downloads/ott-rank-v1.0.5/screenshots/
+ * 저장 위치: downloads/ott-rank-v1.0.6/screenshots/
+ *
+ * v1.0.6 — `01_compare_now.png` (OTT 비교 · 현재 기준) · `02_compare_1d.png` (OTT 비교 · 1일 기준) ·
+ * `03_compare_7d.png` (OTT 비교 · 1주 기준 + 누적 안내) · `04_settings.png` (규칙 16 — 헤더 부제 없는 설정 탭).
  *
  * v1.0.5 — `01_home.png` (우측 상단 i 버튼 제거 + 아이콘 있는 새 하단 탭바),
  * `02_genre_trend.png` (전체 TOP 100 기준 장르별 작품 수·비중 내림차순 막대 + 한 줄 숫자 + 새 탭바).
@@ -56,7 +60,7 @@ class ScreenshotRenderTest {
             val env = System.getenv("SCREENSHOT_OUT_DIR")
             val candidates = listOfNotNull(
                 env?.takeIf { it.isNotBlank() }?.let { File(it) },
-                File("/workspace/downloads/ott-rank-v1.0.5/screenshots")
+                File("/workspace/downloads/ott-rank-v1.0.6/screenshots")
                     .takeIf { File("/workspace/downloads").isDirectory },
                 File("build/screenshots"),
             )
@@ -287,6 +291,75 @@ class ScreenshotRenderTest {
         assertNotNull(findTag(act.window.decorView, "period_note"))
         assertNotNull(findTag(act.window.decorView, "rank_card_1"))
         save(captureBitmap(act, simulateBars = true), "05_home_netflix_official_sim.png")
+    }
+
+    // ───────────────────────── v1.0.6 검수용 시뮬레이션 스크린샷 ─────────────────────────
+
+    @Test
+    fun renderV106_simScreens_comparePeriodAndSettings() {
+        val act = launchMain()
+        idle()
+        applyInsets(act)
+        assumeTrue("기간 누적 시드 필요", act.data.periods["1d"]?.get("KR")?.get("nfx")?.isNotEmpty() == true)
+
+        // 01 — OTT 비교 · 현재 기준: 국가 선택 아래 기간 칩(현재 선택) + 부제 '… · 🇰🇷 대한민국 · 현재'
+        clickTag(act.window.decorView, "tab_compare")
+        idle()
+        layoutFull(act)
+        assertEquals("현재", textOfTag(act, "period_now"))
+        assertNotNull(findTag(act.window.decorView, "compare_subtitle"))
+        assertTrue(textOfTag(act, "compare_subtitle").endsWith(" · 현재"))
+        assertEquals(
+            act.data.current["KR"]!!["nfx"]!!.first().title,
+            (findTag(act.window.decorView, "compare_top_nfx_1") as ViewGroup).let { row ->
+                findAllTexts(row).firstOrNull { it.startsWith("1  ") }?.removePrefix("1  ")
+            },
+        )
+        save(captureBitmap(act, simulateBars = true), "01_compare_now.png")
+
+        // 02 — OTT 비교 · 1일 기준: 두 섹션 모두 data.periods["1d"] 에서 읽는다
+        clickTag(act.window.decorView, "period_1d")
+        idle()
+        layoutFull(act)
+        assertEquals("1d", act.period)
+        assertEquals(MainActivity.TAB_COMPARE, act.tab)
+        assertTrue(textOfTag(act, "compare_subtitle").endsWith(" · 1일"))
+        val p1d = act.data.periods["1d"]!!["KR"]!!
+        val first1d = p1d["nfx"]!!.first().title
+        val rowTexts = findAllTexts(findTag(act.window.decorView, "compare_top_nfx_1") as ViewGroup)
+        assertTrue("1일 기준 OTT별 1위: $rowTexts", rowTexts.any { it.contains(first1d) })
+        val countryJp = findAllTexts(findTag(act.window.decorView, "compare_country_JP") as ViewGroup)
+        assertTrue("1일 기준 일본 1위: $countryJp", countryJp.any { it.contains(act.data.periods["1d"]!!["JP"]!!["all"]!!.first().title) })
+        save(captureBitmap(act, simulateBars = true), "02_compare_1d.png")
+
+        // 03 — OTT 비교 · 1주 기준(누적 중): 부제 '1주' + 누적 안내 + 1주 누적 목록
+        clickTag(act.window.decorView, "period_7d")
+        idle()
+        layoutFull(act)
+        assertTrue(textOfTag(act, "compare_subtitle").endsWith(" · 1주"))
+        assertNotNull("1주 누적 안내", findTag(act.window.decorView, "compare_period_note"))
+        val first7d = act.data.periods["7d"]!!["KR"]!!["nfx"]!!.first().title
+        val row7d = findAllTexts(findTag(act.window.decorView, "compare_top_nfx_1") as ViewGroup)
+        assertTrue("1주 기준 OTT별 1위: $row7d", row7d.any { it.contains(first7d) })
+        save(captureBitmap(act, simulateBars = true), "03_compare_7d.png")
+
+        // 04 — 설정 탭(규칙 16): 헤더 부제 없이 '설정' 제목만, 공유 카드가 제일 위
+        clickTag(act.window.decorView, "tab_settings")
+        idle()
+        layoutFull(act)
+        val texts = ArrayList<String>()
+        collectTexts(decor(act), texts)
+        assertTrue(texts.contains("설정"))
+        assertFalse("설정 헤더 부제 제거", texts.any { it == "앱 설정" })
+        save(captureBitmap(act, simulateBars = true), "04_settings.png")
+    }
+
+    private fun decor(act: MainActivity): View = act.window.decorView
+
+    private fun findAllTexts(root: View): List<String> {
+        val out = ArrayList<String>()
+        collectTexts(root, out)
+        return out
     }
 
     // ───────────────────────── v1.0.5 검수용 시뮬레이션 스크린샷 ─────────────────────────

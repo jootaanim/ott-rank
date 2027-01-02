@@ -533,12 +533,24 @@ object RankEngine {
         }
     }
 
-    /** 국내(선택 국가) OTT별 1위 목록 — 비교 탭에서 사용. */
-    fun topByPlatform(data: RankingData, country: String): List<Pair<Platform, List<TitleItem>>> {
+    /**
+     * 기간별 국가 목록 맵 — 현재(now)는 data.current[country], 1일·1주·1달·1년은 data.periods[period][country].
+     * OTT 비교 탭(v1.0.6)이 두 섹션 모두 이 맵에서 읽어 선택한 기간 기준으로 보여 준다.
+     */
+    fun listsForPeriod(data: RankingData, country: String, period: String): Map<String, List<TitleItem>> =
+        if (period == P_NOW) {
+            data.current[country] ?: emptyMap()
+        } else {
+            data.periods[period]?.get(country) ?: emptyMap()
+        }
+
+    /** 국내(선택 국가) OTT별 1위 목록 — 비교 탭에서 사용. period 를 주면 그 기간 누적 목록에서 읽는다. */
+    fun topByPlatform(data: RankingData, country: String, period: String = P_NOW): List<Pair<Platform, List<TitleItem>>> {
+        val lists = listsForPeriod(data, country, period)
         val out = ArrayList<Pair<Platform, List<TitleItem>>>()
         for (p in availablePlatforms(data, country)) {
             if (p.id == PLATFORM_ALL) continue
-            val list = data.current[country]?.get(p.id) ?: continue
+            val list = lists[p.id] ?: continue
             if (list.isNotEmpty()) out.add(p to list)
         }
         return out

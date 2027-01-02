@@ -138,9 +138,9 @@ class BrandingAndLocaleTest {
                 R.string.label_trend_score, R.string.label_views, R.string.label_hours,
                 R.string.label_weeks_top10, R.string.label_source, R.string.source_justwatch,
                 R.string.source_netflix, R.string.compare_platform_title, R.string.compare_country_title,
-                R.string.compare_no_data, R.string.genre_share_title, R.string.genre_top_title,
+                R.string.compare_no_data, R.string.compare_no_period_data, R.string.genre_share_title, R.string.genre_top_title,
                 R.string.genre_share_basis, R.string.genre_titles_count, R.string.genre_count_share, R.string.settings_title,
-                R.string.settings_sub, R.string.section_default_country, R.string.default_country_desc,
+                R.string.section_default_country, R.string.default_country_desc,
                 R.string.section_data, R.string.data_basis_title, R.string.data_basis_body,
                 R.string.data_sources, R.string.source_justwatch_desc, R.string.source_netflix_desc,
                 R.string.update_cycle, R.string.update_cycle_value, R.string.period_guide,
@@ -160,7 +160,7 @@ class BrandingAndLocaleTest {
             )) {
                 assertTrue("non-blank $tag ${c.getString(id)}", c.getString(id).isNotBlank())
             }
-            assertEquals("v1.0.5", c.getString(R.string.app_version_label))
+            assertEquals("v1.0.6", c.getString(R.string.app_version_label))
             assertEquals("psdus", c.getString(R.string.operator_name))
             assertEquals("psdus0331@gmail.com", c.getString(R.string.contact_email))
             assertEquals("com.jootaanim.ottrank", c.getString(R.string.app_package))

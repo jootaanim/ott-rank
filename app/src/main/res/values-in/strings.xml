@@ -64,13 +64,13 @@
     <string name="compare_platform_title">3 teratas per OTT</string>
     <string name="compare_country_title">Nomor 1 tiap negara</string>
     <string name="compare_no_data">Tidak ada peringkat OTT ini di negara ini</string>
+    <string name="compare_no_period_data">Belum ada data peringkat untuk periode ini</string>
     <string name="genre_share_title">Judul &amp; porsi per genre</string>
     <string name="genre_top_title">3 teratas per genre</string>
     <string name="genre_share_basis">%1$s · judul per genre di Top %2$d (porsi)</string>
     <string name="genre_titles_count">%1$d judul</string>
     <string name="genre_count_share">%1$d (%2$d%%)</string>
     <string name="settings_title">Pengaturan</string>
-    <string name="settings_sub">Pengaturan aplikasi</string>
     <string name="section_default_country">Negara bawaan</string>
     <string name="default_country_desc">Saat dibuka, aplikasi menampilkan negara ini lebih dulu.</string>
     <string name="section_data">Tentang data</string>

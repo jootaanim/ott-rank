@@ -393,7 +393,7 @@ class MainActivityTest {
         assertNotNull(findTag(decor(act), "settings_default_country"))
         assertNotNull(findTag(decor(act), "btn_settings_contact"))
         assertNotNull(findTag(decor(act), "btn_settings_privacy"))
-        assertEquals("v1.0.5", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
+        assertEquals("v1.0.6", (findTag(decor(act), "settings_version_value") as TextView).text.toString())
 
         clickTag(decor(act), "tab_rank")
         assertEquals(MainActivity.TAB_RANK, act.tab)

@@ -38,13 +38,24 @@ internal fun MainActivity.pageColumn(tag: String): LinearLayout = LinearLayout(t
     this.tag = tag
 }
 
-internal fun MainActivity.sectionHeader(title: String, sub: String? = null): View {
+internal fun MainActivity.sectionHeader(title: String, sub: String? = null, subTag: String? = null): View {
     val p = palette()
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     col.addView(styledText(title, 22f, p.text, bold = true))
     if (!sub.isNullOrBlank()) {
+        // v1.0.6 — 부제(업데이트 · 국가 · 기준 기간)는 360dp 폭에서 어떤 언어든 한 줄로 들어가게
+        // 한 줄 고정 + 필요하면 9~12sp 로 자동 축소한다(줄바꿈·잘림 0건).
         col.addView(
-            styledText(sub, 12.5f, p.textSecondary).apply { setPadding(0, dp(4f), 0, 0) },
+            styledText(sub, 12f, p.textSecondary).apply {
+                setPadding(0, dp(4f), 0, 0)
+                maxLines = 1
+                setHorizontallyScrolling(false)
+                ellipsize = TextUtils.TruncateAt.END
+                TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    this, 9, 12, 1, TypedValue.COMPLEX_UNIT_SP
+                )
+                if (subTag != null) tag = subTag
+            },
             matchWrap(),
         )
     }

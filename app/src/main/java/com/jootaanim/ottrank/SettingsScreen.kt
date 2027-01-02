@@ -14,7 +14,8 @@ internal fun MainActivity.buildSettingsScreen(): View {
     val p = palette()
     val col = pageColumn("settings_screen")
 
-    addBlock(col, sectionHeader(getString(R.string.settings_title), getString(R.string.settings_sub)), bottomDp = 14f)
+    // 규칙 16 — 설정 헤더의 회색 부제('앱 설정') 없이 제목만 깔끔하게 둔다.
+    addBlock(col, sectionHeader(getString(R.string.settings_title)), bottomDp = 14f)
 
     // ── 규칙 14 — 앱 공유하기 · 개발자의 다른 앱 보기 (설정 탭 제일 상단 첫 카드) ──
     val shareCard = cardBox(18f, 6f).apply { tag = "settings_share_card" }

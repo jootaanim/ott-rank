@@ -1,6 +1,5 @@
 package com.jootaanim.ottrank
 
-import com.jootaanim.ottrank.MainActivity.Companion.MATCH
 import com.jootaanim.ottrank.MainActivity.Companion.WRAP
 
 import android.text.TextUtils
@@ -14,22 +13,43 @@ import android.widget.TextView
  * 2탭 — OTT 비교.
  * ① 선택한 국가에서 OTT별 1~3위 하이라이트 카드
  * ② 국가별 1위 비교(각 나라의 전체 1위 + OTT별 1위)
+ *
+ * v1.0.6 — 기간 선택 칩(현재 · 1일 · 1주 · 1달 · 1년)을 추가해 두 섹션 모두 선택한 기간 기준으로 보여 준다.
+ *  - 현재: JustWatch 실시간 인기 순위(data.current)
+ *  - 1일·1주·1달·1년: 그 기간 동안 누적한 트렌드 지수(data.periods[period])
+ *  - 기간 상태는 실시간 순위·장르 트렌드 탭과 같은 period 를 공유해 탭을 옮겨도 유지된다.
  */
 internal fun MainActivity.buildCompareScreen(): View {
     val p = palette()
     val col = pageColumn("compare_screen")
     val c = data.countries.firstOrNull { it.code == country }
     val countryName = c?.let { "${it.flag()} ${it.displayName(isKo())}" } ?: country
+    val periodLabel = getString(RankEngine.periodLabelRes(period))
 
     addBlock(
         col,
         sectionHeader(
             getString(R.string.tab_compare),
-            getString(R.string.updated_at, data.updatedAtKst) + " · " + countryName
+            getString(R.string.updated_at, data.updatedAtKst) + " · " + countryName + " · " + periodLabel,
+            subTag = "compare_subtitle",
         ),
         bottomDp = 12f,
     )
-    addBlock(col, filterRow(showPlatform = false, showGenre = false), bottomDp = 16f)
+    addBlock(col, filterRow(showPlatform = false, showGenre = false), bottomDp = 10f)
+    // v1.0.6 — 기준 기간 선택 칩: 국가 선택 바로 아래 · 실시간 순위·장르 트렌드 탭과 같은 기간 상태 공유.
+    addBlock(col, periodChips(), bottomDp = 14f)
+
+    val meta = data.periodMeta[period]
+    if (period != RankEngine.P_NOW && meta != null && meta.partial) {
+        addBlock(
+            col,
+            noteCard(
+                getString(R.string.note_partial, data.collectDay, meta.samples, meta.days),
+                tagName = "compare_period_note",
+            ),
+            bottomDp = 14f,
+        )
+    }
 
     // ── ① OTT별 1~3위 ──
     addBlock(col, styledText(getString(R.string.compare_platform_title), 16f, p.text, bold = true).apply {
@@ -37,9 +57,18 @@ internal fun MainActivity.buildCompareScreen(): View {
         tag = "compare_platform_header"
     })
 
-    val byPlatform = RankEngine.topByPlatform(data, country)
+    val byPlatform = RankEngine.topByPlatform(data, country, period)
     if (byPlatform.isEmpty()) {
-        addBlock(col, noteCard(getString(R.string.compare_no_data), tagName = "compare_empty", accent = false), bottomDp = 16f)
+        addBlock(
+            col,
+            noteCard(
+                getString(
+                    if (period == RankEngine.P_NOW) R.string.compare_no_data else R.string.compare_no_period_data
+                ),
+                tagName = "compare_empty", accent = false,
+            ),
+            bottomDp = 16f,
+        )
     }
     for ((plat, list) in byPlatform) {
         val card = cardBox(18f, 14f).apply { tag = "compare_platform_${plat.id}" }
@@ -135,6 +164,7 @@ internal fun MainActivity.buildCompareScreen(): View {
         },
     )
     for (cc in data.countries) {
+        val lists = RankEngine.listsForPeriod(data, cc.code, period)
         val card = cardBox(18f, 14f).apply {
             isClickable = true
             isFocusable = true
@@ -153,7 +183,7 @@ internal fun MainActivity.buildCompareScreen(): View {
         head.addView(styledText(cc.code, 11f, p.textMuted, bold = true))
         card.addView(head, matchWrap())
 
-        val overall = data.current[cc.code]?.get(RankEngine.PLATFORM_ALL)?.firstOrNull()
+        val overall = lists[RankEngine.PLATFORM_ALL]?.firstOrNull()
         if (overall != null) {
             val firstRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -188,7 +218,7 @@ internal fun MainActivity.buildCompareScreen(): View {
         }
         for (p2 in data.platforms) {
             if (p2.id == RankEngine.PLATFORM_ALL) continue
-            val first = data.current[cc.code]?.get(p2.id)?.firstOrNull() ?: continue
+            val first = lists[p2.id]?.firstOrNull() ?: continue
             val chip = TextView(this).apply {
                 text = "${p2.name} · ${first.title}"
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -201,7 +231,18 @@ internal fun MainActivity.buildCompareScreen(): View {
             }
             flow.addView(chip)
         }
-        card.addView(flow, matchWrap())
+        if (overall == null && flow.childCount == 0) {
+            // 이 기간에 아직 데이터가 없는 국가 — 빈 카드 대신 안내 한 줄.
+            card.addView(
+                styledText(getString(R.string.compare_no_period_data), 12f, p.textSecondary, medium = true).apply {
+                    setPadding(0, dp(8f), 0, 0)
+                    tag = "compare_nodata_${cc.code}"
+                },
+                matchWrap(),
+            )
+        } else {
+            card.addView(flow, matchWrap())
+        }
         addBlock(col, card, bottomDp = 10f)
     }
     return col
